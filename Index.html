@@ -4,74 +4,231 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#10131b">
+<meta name="description" content="CHOLPODCAST — Your voice. Your vision. Discover conversations, ideas, leadership and inspiration.">
 <title>CHOLPODCAST | Your Voice. Your Vision.</title>
+
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
 <style>
-*{box-sizing:border-box;margin:0;padding:0}
-body{font-family:Arial,sans-serif;background:#10131b;color:#fff;min-height:100vh}
-header{padding:22px 7%;display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #292d39}
-.logo{font-size:25px;font-weight:900;letter-spacing:2px;color:#e9b957}
-nav button,.btn{padding:12px 20px;border:0;border-radius:7px;background:#e9b957;color:#151515;font-weight:bold;cursor:pointer}
-main{max-width:1050px;margin:auto;padding:55px 22px}
-.hero{text-align:center;padding:45px 10px}
-.hero h1{font-size:clamp(38px,8vw,68px);margin-bottom:18px}
-.hero h1 span{color:#e9b957}
-.hero p{color:#b7bbc5;font-size:17px;line-height:1.7}
-.panel{max-width:430px;margin:25px auto;background:#1b202b;padding:30px;border-radius:14px;border:1px solid #343a47}
-input{width:100%;padding:14px;margin:9px 0;background:#10131b;color:white;border:1px solid #414858;border-radius:7px}
-.panel button{width:100%;margin-top:12px}
-.secondary{background:transparent!important;color:#e9b957!important;border:1px solid #e9b957!important}
-#dashboard{display:none}
-h2{margin-bottom:15px}
-.message{color:#e9b957;margin-top:15px;line-height:1.5}
-.feature{background:#1b202b;border:1px solid #343a47;padding:25px;border-radius:12px;margin:20px 0}
-footer{text-align:center;padding:30px;color:#858b98;border-top:1px solid #292d39}
-.hidden{display:none}
+:root {
+  --bg: #10131b;
+  --panel: #1b202b;
+  --gold: #e9b957;
+  --text: #ffffff;
+  --muted: #b7bbc5;
+  --border: #343a47;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  font-family: Arial, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  min-height: 100vh;
+}
+header {
+  padding: 18px 6%;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  border-bottom: 1px solid #292d39;
+  position: sticky;
+  top: 0;
+  background: rgba(16,19,27,.97);
+  z-index: 10;
+}
+.logo {
+  color: var(--gold);
+  font-size: 23px;
+  font-weight: 900;
+  letter-spacing: 2px;
+}
+nav { display: flex; gap: 8px; align-items: center; }
+main { max-width: 1000px; margin: auto; padding: 30px 18px 60px; }
+.hero { text-align: center; padding: 45px 10px 35px; }
+.hero h1 { font-size: clamp(34px, 7vw, 62px); margin-bottom: 16px; }
+.hero h1 span { color: var(--gold); }
+.hero p {
+  color: var(--muted);
+  font-size: 16px;
+  line-height: 1.7;
+}
+.panel, .feature, .post {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 24px;
+  margin: 18px 0;
+}
+.auth-panel { max-width: 440px; margin: 15px auto 35px; }
+h2 { margin-bottom: 13px; }
+p { line-height: 1.6; }
+.muted { color: var(--muted); }
+input, textarea {
+  width: 100%;
+  padding: 14px;
+  margin: 9px 0;
+  background: var(--bg);
+  color: white;
+  border: 1px solid #414858;
+  border-radius: 8px;
+  font: inherit;
+}
+textarea { min-height: 110px; resize: vertical; }
+button {
+  padding: 12px 18px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--gold);
+  color: #151515;
+  font-weight: bold;
+  cursor: pointer;
+}
+button:disabled { opacity: .55; cursor: not-allowed; }
+.btn { width: 100%; margin-top: 10px; }
+.secondary {
+  background: transparent;
+  color: var(--gold);
+  border: 1px solid var(--gold);
+}
+.small-btn { padding: 9px 13px; }
+.message {
+  color: var(--gold);
+  margin-top: 14px;
+  min-height: 22px;
+  overflow-wrap: anywhere;
+}
+.hidden { display: none !important; }
+#dashboard { display: none; }
+.dashboard-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin: 20px 0;
+}
+.gold { color: var(--gold); }
+.post { overflow-wrap: anywhere; }
+.post-meta {
+  color: var(--muted);
+  font-size: 13px;
+  margin: 8px 0 14px;
+}
+.post-body { white-space: pre-wrap; line-height: 1.7; }
+.empty {
+  color: var(--muted);
+  text-align: center;
+  padding: 25px 5px;
+}
+.section-heading { margin: 30px 0 14px; }
+footer {
+  text-align: center;
+  padding: 28px 15px;
+  color: #858b98;
+  border-top: 1px solid #292d39;
+}
+@media(max-width:500px) {
+  header { padding: 15px; }
+  .logo { font-size: 19px; }
+  main { padding-left: 13px; padding-right: 13px; }
+  .panel, .feature, .post { padding: 18px; }
+}
 </style>
 </head>
+
 <body>
 <header>
-<div class="logo">CHOLPODCAST</div>
-<nav><button id="logout" class="hidden" onclick="signOut()">Logout</button></nav>
+  <div class="logo">CHOLPODCAST</div>
+  <nav>
+    <button id="logout" class="small-btn hidden" onclick="signOut()">Logout</button>
+  </nav>
 </header>
 
 <main>
-<section class="hero">
-<h1>Welcome to <span>CHOLPODCAST</span></h1>
-<p>Your voice. Your vision. Your platform.<br>
-Discover conversations, ideas, leadership and inspiration.</p>
-</section>
+  <section class="hero">
+    <h1>Welcome to <span>CHOLPODCAST</span></h1>
+    <p>
+      Your voice. Your vision. Your platform.<br>
+      Discover conversations, ideas, leadership and inspiration.
+    </p>
+  </section>
 
-<section id="auth" class="panel">
-<h2 id="formTitle">Welcome Back</h2>
-<p style="color:#b7bbc5;margin-bottom:15px">Sign in to access your podcast platform.</p>
-<input id="email" type="email" placeholder="Email address" autocomplete="email">
-<input id="password" type="password" placeholder="Password" autocomplete="current-password">
-<button class="btn" onclick="signIn()">Sign In</button>
-<button class="btn secondary" onclick="signUp()">Create Account</button>
-<button class="btn secondary" onclick="resetPassword()">Forgot Password?</button>
-<p id="message" class="message" aria-live="polite"></p>
-</section>
+  <!-- AUTHENTICATION -->
+  <section id="auth" class="panel auth-panel">
+    <h2 id="formTitle">Welcome Back</h2>
+    <p class="muted">Sign in to access your podcast community.</p>
 
-<section id="dashboard">
-<h2>Welcome to your podcast dashboard.</h2>
-<p id="userEmail" style="color:#e9b957"></p>
-<div class="feature">
-<h2>CHOLPODCAST</h2>
-<p>Your home for podcast content, knowledge, motivation and meaningful conversations.</p>
-</div>
-<div class="feature">
-<h2>Coming Next</h2>
-<p>Podcast episodes, audio streaming, categories and your personal listening experience.</p>
-</div>
-</section>
+    <input id="displayName" type="text"
+      placeholder="Your display name (for new accounts)"
+      autocomplete="name">
+
+    <input id="email" type="email"
+      placeholder="Email address" autocomplete="email">
+
+    <input id="password" type="password"
+      placeholder="Password" autocomplete="current-password">
+
+    <button class="btn" id="signInBtn" onclick="signIn()">Sign In</button>
+    <button class="btn secondary" id="signUpBtn" onclick="signUp()">Create Account</button>
+    <button class="btn secondary" onclick="resetPassword()">Forgot Password?</button>
+
+    <p id="authMessage" class="message" aria-live="polite"></p>
+  </section>
+
+  <!-- PROTECTED DASHBOARD -->
+  <section id="dashboard">
+    <div class="dashboard-top">
+      <div>
+        <h2>Welcome to your dashboard.</h2>
+        <p id="userEmail" class="gold"></p>
+      </div>
+      <button class="secondary small-btn" onclick="loadFeed()">Refresh Feed</button>
+    </div>
+
+    <div class="feature">
+      <h2 class="gold">Your CHOLPODCAST Community</h2>
+      <p class="muted">
+        Share ideas, inspire others and take part in meaningful conversations.
+      </p>
+    </div>
+
+    <!-- CREATE POST -->
+    <div class="panel">
+      <h2>Share an update</h2>
+      <p class="muted">Publish a thought, lesson or message with the community.</p>
+      <textarea id="postBody" maxlength="5000"
+        placeholder="What would you like to share?"></textarea>
+      <button id="publishBtn" onclick="createPost()">Publish Post</button>
+      <p id="postMessage" class="message" aria-live="polite"></p>
+    </div>
+
+    <!-- COMMUNITY FEED -->
+    <h2 class="section-heading">Community Feed</h2>
+    <div id="feed">
+      <p class="empty">Loading community posts...</p>
+    </div>
+
+    <div class="feature">
+      <h2 class="gold">The CHOLPODCAST Vision</h2>
+      <p class="muted">
+        A platform for podcast content, knowledge, motivation,
+        leadership and meaningful conversations.
+      </p>
+    </div>
+  </section>
 </main>
 
-<footer>© 2026 CHOLPODCAST. All Rights Reserved.</footer>
+<footer>
+  © 2026 CHOLPODCAST. All Rights Reserved.
+  <p>Your Voice. Your Vision.</p>
+</footer>
 
 <script>
-const SUPABASE_URL = "YOUR_SUPABASE_PROJECT_URL";
-const SUPABASE_KEY = "YOUR_SUPABASE_PUBLISHABLE_KEY";
+// CHOLPODCAST SUPABASE CONNECTION
+const SUPABASE_URL = "https://jobfvrwkkavlyrwppmed.supabase.co";
+const SUPABASE_KEY = "sb_publishable_KMdRLRSWZqcOrxW33Vs9Iw_aCJ2IJFM";
 
 const supabase = window.supabase.createClient(
   SUPABASE_URL,
@@ -80,79 +237,270 @@ const supabase = window.supabase.createClient(
 
 const authPanel = document.getElementById("auth");
 const dashboard = document.getElementById("dashboard");
-const message = document.getElementById("message");
+const authMessage = document.getElementById("authMessage");
+const postMessage = document.getElementById("postMessage");
 
-function showMessage(text) {
-  message.textContent = text;
+let currentUser = null;
+
+function showAuthMessage(text) {
+  authMessage.textContent = text;
 }
 
+function showPostMessage(text) {
+  postMessage.textContent = text;
+}
+
+function escapeHTML(value) {
+  return String(value ?? "").replace(/[&<>"']/g, function(char) {
+    return {
+      "&": "&amp;",
+      "<": "&lt;",
+      ">": "&gt;",
+      '"': "&quot;",
+      "'": "&#039;"
+    }[char];
+  });
+}
+
+// SIGN IN
 async function signIn() {
   const email = document.getElementById("email").value.trim();
   const password = document.getElementById("password").value;
 
-  if (!email || !password) return showMessage("Enter your email and password.");
+  if (!email || !password) {
+    return showAuthMessage("Enter your email and password.");
+  }
 
-  const {error} = await supabase.auth.signInWithPassword({email,password});
+  const button = document.getElementById("signInBtn");
+  button.disabled = true;
+  showAuthMessage("Signing in...");
 
-  if (error) showMessage(error.message);
-  else showMessage("Login successful.");
-}
+  try {
+    const { error } = await supabase.auth.signInWithPassword({
+      email,
+      password
+    });
 
-async function signUp() {
-  const email = document.getElementById("email").value.trim();
-  const password = document.getElementById("password").value;
-
-  if (!email || !password) return showMessage("Enter your email and password.");
-  if (password.length < 8) return showMessage("Password must be at least 8 characters.");
-
-  const {data,error} = await supabase.auth.signUp({
-    email,
-    password,
-    options: {
-      emailRedirectTo: window.location.origin
-    }
-  });
-
-  if (error) showMessage(error.message);
-  else if (data.session) showMessage("Account created successfully.");
-  else showMessage("Account created. Check your email to confirm registration.");
-}
-
-async function resetPassword() {
-  const email = document.getElementById("email").value.trim();
-
-  if (!email) return showMessage("Enter your email address first.");
-
-  const {error} = await supabase.auth.resetPasswordForEmail(email,{
-    redirectTo: window.location.origin
-  });
-
-  showMessage(error ? error.message : "Password reset instructions sent to your email.");
-}
-
-async function signOut() {
-  const {error} = await supabase.auth.signOut();
-  if (error) showMessage(error.message);
-}
-
-function updateInterface(session) {
-  authPanel.style.display = session ? "none" : "block";
-  dashboard.style.display = session ? "block" : "none";
-  document.getElementById("logout").classList.toggle("hidden",!session);
-
-  if (session) {
-    document.getElementById("userEmail").textContent =
-      "Signed in as " + session.user.email;
+    if (error) showAuthMessage(error.message);
+    else showAuthMessage("Sign-in successful.");
+  } catch (error) {
+    showAuthMessage("Unable to sign in. Please try again.");
+  } finally {
+    button.disabled = false;
   }
 }
 
-supabase.auth.onAuthStateChange((event,session) => {
+// CREATE ACCOUNT
+async function signUp() {
+  const email = document.getElementById("email").value.trim();
+  const password = document.getElementById("password").value;
+  const displayName = document.getElementById("displayName").value.trim();
+
+  if (!email || !password) {
+    return showAuthMessage("Enter your email and password.");
+  }
+
+  if (password.length < 8) {
+    return showAuthMessage("Password must be at least 8 characters.");
+  }
+
+  showAuthMessage("Creating your account...");
+
+  try {
+    const { data, error } = await supabase.auth.signUp({
+      email,
+      password,
+      options: {
+        data: { display_name: displayName },
+        emailRedirectTo: window.location.origin
+      }
+    });
+
+    if (error) {
+      showAuthMessage(error.message);
+    } else if (data.session) {
+      showAuthMessage("Your account has been created.");
+    } else {
+      showAuthMessage("Account created. Check your email to confirm registration before signing in.");
+    }
+  } catch (error) {
+    showAuthMessage("Unable to create your account. Please try again.");
+  }
+}
+
+// PASSWORD RESET
+async function resetPassword() {
+  const email = document.getElementById("email").value.trim();
+
+  if (!email) {
+    return showAuthMessage("Enter your email address first.");
+  }
+
+  showAuthMessage("Sending password reset instructions...");
+
+  const { error } = await supabase.auth.resetPasswordForEmail(email, {
+    redirectTo: window.location.origin
+  });
+
+  showAuthMessage(
+    error ? error.message : "Password reset instructions sent. Check your email."
+  );
+}
+
+// SIGN OUT
+async function signOut() {
+  const { error } = await supabase.auth.signOut();
+
+  if (error) {
+    showPostMessage(error.message);
+  }
+}
+
+// UPDATE LOGIN INTERFACE
+function updateInterface(session) {
+  currentUser = session ? session.user : null;
+
+  authPanel.style.display = currentUser ? "none" : "block";
+  dashboard.style.display = currentUser ? "block" : "none";
+
+  document.getElementById("logout")
+    .classList.toggle("hidden", !currentUser);
+
+  if (currentUser) {
+    document.getElementById("userEmail").textContent =
+      "Signed in as " + currentUser.email;
+
+    loadFeed();
+  } else {
+    document.getElementById("feed").innerHTML =
+      '<p class="empty">Sign in to access your community.</p>';
+  }
+}
+
+// CREATE COMMUNITY POST
+async function createPost() {
+  if (!currentUser) {
+    return showPostMessage("Please sign in before publishing.");
+  }
+
+  const body = document.getElementById("postBody").value.trim();
+
+  if (!body) {
+    return showPostMessage("Write something before publishing.");
+  }
+
+  if (body.length > 5000) {
+    return showPostMessage("Your post is too long.");
+  }
+
+  const button = document.getElementById("publishBtn");
+  button.disabled = true;
+  showPostMessage("Publishing your post...");
+
+  try {
+    const { error } = await supabase
+      .from("community_posts")
+      .insert({
+        author_id: currentUser.id,
+        body: body
+      });
+
+    if (error) {
+      showPostMessage(error.message);
+    } else {
+      document.getElementById("postBody").value = "";
+      showPostMessage("Your post has been published.");
+      await loadFeed();
+    }
+  } catch (error) {
+    showPostMessage("Unable to publish. Please try again.");
+  } finally {
+    button.disabled = false;
+  }
+}
+
+// LOAD COMMUNITY FEED
+async function loadFeed() {
+  const feed = document.getElementById("feed");
+
+  if (!currentUser) {
+    feed.innerHTML = '<p class="empty">Please sign in to continue.</p>';
+    return;
+  }
+
+  feed.innerHTML = '<p class="empty">Loading posts...</p>';
+
+  try {
+    const { data: posts, error } = await supabase
+      .from("community_posts")
+      .select("id, author_id, body, created_at")
+      .order("created_at", { ascending: false })
+      .limit(50);
+
+    if (error) {
+      feed.innerHTML =
+        '<p class="empty">Unable to load posts: ' +
+        escapeHTML(error.message) + '</p>';
+      return;
+    }
+
+    if (!posts || posts.length === 0) {
+      feed.innerHTML =
+        '<p class="empty">No community posts yet. Be the first to share something!</p>';
+      return;
+    }
+
+    const authorIds = [...new Set(posts.map(post => post.author_id))];
+
+    const { data: profiles } = await supabase
+      .from("profiles")
+      .select("id, display_name")
+      .in("id", authorIds);
+
+    const profileMap = {};
+    (profiles || []).forEach(profile => {
+      profileMap[profile.id] = profile.display_name;
+    });
+
+    feed.innerHTML = posts.map(post => {
+      const author = profileMap[post.author_id] ||
+        (post.author_id === currentUser.id ? currentUser.email : "Community Member");
+
+      const date = new Date(post.created_at).toLocaleString();
+
+      return `
+        <article class="post">
+          <strong class="gold">${escapeHTML(author)}</strong>
+          <div class="post-meta">${escapeHTML(date)}</div>
+          <p class="post-body">${escapeHTML(post.body)}</p>
+        </article>
+      `;
+    }).join("");
+
+  } catch (error) {
+    feed.innerHTML =
+      '<p class="empty">Something went wrong while loading posts.</p>';
+  }
+}
+
+// AUTH SESSION
+supabase.auth.onAuthStateChange((event, session) => {
   updateInterface(session);
 });
 
-supabase.auth.getSession().then(({data}) => {
+// RESTORE EXISTING SESSION
+async function initializeApp() {
+  const { data, error } = await supabase.auth.getSession();
+
+  if (error) {
+    showAuthMessage(error.message);
+    return;
+  }
+
   updateInterface(data.session);
-});
+}
+
+initializeApp();
 </script>
 </body>
 </html>
