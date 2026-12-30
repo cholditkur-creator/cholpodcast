@@ -8,7 +8,7 @@
 <meta name="description" content="CHOLPODCAST — Your voice. Your vision. Discover conversations, ideas, leadership and inspiration.">
 <title>CHOLPODCAST | Your Voice. Your Vision.</title>
 
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
 
 <style>
 :root {
@@ -230,10 +230,7 @@ footer {
 const SUPABASE_URL = "https://jobfvrwkkavlyrwppmed.supabase.co";
 const SUPABASE_KEY = "sb_publishable_KMdRLRSWZqcOrxW33Vs9Iw_aCJ2IJFM";
 
-const supabase = window.supabase.createClient(
-  SUPABASE_URL,
-  SUPABASE_KEY
-);
+let supabase = null;
 
 const authPanel = document.getElementById("auth");
 const dashboard = document.getElementById("dashboard");
@@ -264,6 +261,7 @@ function escapeHTML(value) {
 
 // SIGN IN
 async function signIn() {
+  if (!supabase) return showAuthMessage("Login service is not ready. Please wait a moment and try again.");
   const email = document.getElementById("email").value.trim();
   const password = document.getElementById("password").value;
 
@@ -292,6 +290,7 @@ async function signIn() {
 
 // CREATE ACCOUNT
 async function signUp() {
+  if (!supabase) return showAuthMessage("Login service is not ready. Please wait a moment and try again.");
   const email = document.getElementById("email").value.trim();
   const password = document.getElementById("password").value;
   const displayName = document.getElementById("displayName").value.trim();
@@ -330,6 +329,7 @@ async function signUp() {
 
 // PASSWORD RESET
 async function resetPassword() {
+  if (!supabase) return showAuthMessage("Login service is not ready. Please wait a moment and try again.");
   const email = document.getElementById("email").value.trim();
 
   if (!email) {
@@ -349,6 +349,7 @@ async function resetPassword() {
 
 // SIGN OUT
 async function signOut() {
+  if (!supabase) return showAuthMessage("Login service is not ready. Please try again.");
   const { error } = await supabase.auth.signOut();
 
   if (error) {
@@ -483,11 +484,6 @@ async function loadFeed() {
   }
 }
 
-// AUTH SESSION
-supabase.auth.onAuthStateChange((event, session) => {
-  updateInterface(session);
-});
-
 // RESTORE EXISTING SESSION
 async function initializeApp() {
   const { data, error } = await supabase.auth.getSession();
@@ -500,7 +496,41 @@ async function initializeApp() {
   updateInterface(data.session);
 }
 
-initializeApp();
+// Load the authentication SDK with a second CDN as a fallback.
+function loadSupabaseSdk(url) {
+  return new Promise((resolve, reject) => {
+    const script = document.createElement("script");
+    script.src = url;
+    script.async = true;
+    script.onload = () => {
+      if (window.supabase && typeof window.supabase.createClient === "function") resolve();
+      else reject(new Error("Supabase SDK loaded without its browser client."));
+    };
+    script.onerror = () => reject(new Error("Could not load " + url));
+    document.head.appendChild(script);
+  });
+}
+
+async function startApp() {
+  try {
+    try {
+      await loadSupabaseSdk("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0");
+    } catch (primaryError) {
+      await loadSupabaseSdk("https://unpkg.com/@supabase/supabase-js@2.121.0");
+    }
+
+    supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+    supabase.auth.onAuthStateChange((event, session) => {
+      updateInterface(session);
+    });
+    await initializeApp();
+  } catch (error) {
+    console.error("CHOLPODCAST authentication startup failed:", error);
+    showAuthMessage("Login service could not start. Check your internet connection and reload this page.");
+  }
+}
+
+startApp();
 </script>
 </body>
 </html>
