@@ -100,7 +100,20 @@ button:disabled { opacity: .55; cursor: not-allowed; }
   overflow-wrap: anywhere;
 }
 .hidden { display: none !important; }
+
 #dashboard { display: none; }
+.main-menu { display:flex; flex-wrap:wrap; gap:8px; margin:18px 0 24px; }
+.main-menu button { flex:1 1 145px; }
+.main-menu button.active { background:#fff; color:#151515; }
+.app-section { display:none; }
+.app-section.active { display:block; }
+.episode-card { background:var(--panel); border:1px solid var(--border); border-radius:14px; padding:20px; margin:14px 0; }
+.episode-card audio, .episode-card video { width:100%; margin-top:12px; }
+.episode-actions { display:flex; flex-wrap:wrap; gap:8px; margin-top:12px; }
+.episode-actions button { padding:9px 13px; }
+.admin-only { display:none; }
+.field-label { display:block; margin:12px 0 5px; color:var(--muted); }
+
 .dashboard-top {
   display: flex;
   justify-content: space-between;
@@ -179,45 +192,83 @@ footer {
 
   <!-- PROTECTED DASHBOARD -->
   <section id="dashboard">
-    <div class="dashboard-top">
-      <div>
-        <h2>Welcome to your dashboard.</h2>
-        <p id="userEmail" class="gold"></p>
+    <nav class="main-menu" aria-label="CHOLPODCAST main menu">
+      <button class="active" data-section="creatorDashboard" onclick="showSection('creatorDashboard',this)">Dashboard</button>
+      <button class="admin-only" data-section="creatorStudio" onclick="showSection('creatorStudio',this)">Creator Studio</button>
+      <button data-section="episodesSection" onclick="showSection('episodesSection',this)">Podcast Episodes</button>
+      <button data-section="communitySection" onclick="showSection('communitySection',this)">Listener Interaction</button>
+      <button data-section="policySection" onclick="showSection('policySection',this)">Policy &amp; Privacy</button>
+    </nav>
+
+    <section id="creatorDashboard" class="app-section active">
+      <div class="dashboard-top">
+        <div>
+          <h2>Welcome to your dashboard.</h2>
+          <p id="userEmail" class="gold"></p>
+          <p id="accountRole" class="muted"></p>
+        </div>
+        <button class="secondary small-btn" onclick="loadFeed()">Refresh Feed</button>
       </div>
-      <button class="secondary small-btn" onclick="loadFeed()">Refresh Feed</button>
-    </div>
+      <div class="feature">
+        <h2 class="gold">Your CHOLPODCAST Community</h2>
+        <p class="muted">Your home for conversations, ideas, leadership and inspiration.</p>
+      </div>
+      <div class="feature">
+        <h2>Start listening</h2>
+        <p class="muted">Explore published podcast episodes and join the conversation.</p>
+        <button onclick="showSection('episodesSection',document.querySelector('[data-section=episodesSection]'))">Explore Episodes</button>
+      </div>
+    </section>
 
-    <div class="feature">
-      <h2 class="gold">Your CHOLPODCAST Community</h2>
-      <p class="muted">
-        Share ideas, inspire others and take part in meaningful conversations.
-      </p>
-    </div>
+    <section id="creatorStudio" class="app-section admin-only">
+      <div class="panel">
+        <h2 class="gold">Creator Studio</h2>
+        <p class="muted">Upload and publish podcast episodes. This area is restricted to the CHOLPODCAST Admin.</p>
+        <label class="field-label" for="episodeTitle">Episode title</label>
+        <input id="episodeTitle" type="text" maxlength="180" placeholder="Enter episode title">
+        <label class="field-label" for="episodeDescription">Episode description</label>
+        <textarea id="episodeDescription" maxlength="5000" placeholder="Describe this episode"></textarea>
+        <label class="field-label" for="episodeMedia">Audio or video file</label>
+        <input id="episodeMedia" type="file" accept="audio/*,video/mp4,video/webm,video/quicktime">
+        <label class="field-label"><input id="episodePublish" type="checkbox" checked style="width:auto;margin-right:8px">Publish immediately</label>
+        <button id="uploadEpisodeBtn" onclick="uploadEpisode()">Upload Episode</button>
+        <p id="studioMessage" class="message" aria-live="polite"></p>
+      </div>
+    </section>
 
-    <!-- CREATE POST -->
-    <div class="panel">
-      <h2>Share an update</h2>
-      <p class="muted">Publish a thought, lesson or message with the community.</p>
-      <textarea id="postBody" maxlength="5000"
-        placeholder="What would you like to share?"></textarea>
-      <button id="publishBtn" onclick="createPost()">Publish Post</button>
-      <p id="postMessage" class="message" aria-live="polite"></p>
-    </div>
+    <section id="episodesSection" class="app-section">
+      <h2 class="section-heading">Podcast Episodes</h2>
+      <p class="muted">Listen to published CHOLPODCAST episodes.</p>
+      <div id="episodesList"><p class="empty">Loading episodes...</p></div>
+    </section>
 
-    <!-- COMMUNITY FEED -->
-    <h2 class="section-heading">Community Feed</h2>
-    <div id="feed">
-      <p class="empty">Loading community posts...</p>
-    </div>
+    <section id="communitySection" class="app-section">
+      <div class="panel">
+        <h2>Share an update</h2>
+        <p class="muted">Publish a thought, lesson or message with the community.</p>
+        <textarea id="postBody" maxlength="5000" placeholder="What would you like to share?"></textarea>
+        <button id="publishBtn" onclick="createPost()">Publish Post</button>
+        <p id="postMessage" class="message" aria-live="polite"></p>
+      </div>
+      <h2 class="section-heading">Community Feed</h2>
+      <div id="feed"><p class="empty">Loading community posts...</p></div>
+    </section>
 
-    <div class="feature">
-      <h2 class="gold">The CHOLPODCAST Vision</h2>
-      <p class="muted">
-        A platform for podcast content, knowledge, motivation,
-        leadership and meaningful conversations.
-      </p>
-    </div>
-  </section>
+    <section id="policySection" class="app-section">
+      <div class="panel">
+        <h2 class="gold">Policy &amp; Privacy</h2>
+        <h3>Account access</h3>
+        <p class="muted">Members may register as listeners. Creator Studio, episode uploads, publishing controls and administrative functions are reserved for the CHOLPODCAST Admin.</p>
+        <h3 style="margin-top:18px">Community standards</h3>
+        <p class="muted">Be respectful. Do not post threats, harassment, unlawful material, spam, or content that violates another person's rights. Admins may moderate content that breaches these standards.</p>
+        <h3 style="margin-top:18px">Privacy and account security</h3>
+        <p class="muted">Use a strong, unique password and keep your sign-in details private. Community content may be visible to other members. Do not share sensitive personal information in public posts or comments.</p>
+        <h3 style="margin-top:18px">Copyright</h3>
+        <p class="muted">Only upload audio, video, images, or other material that you own or have permission to use. CHOLPODCAST may remove content reported to violate rights or platform rules.</p>
+        <p class="muted" style="margin-top:18px">These are initial in-platform guidelines, not a substitute for a formally reviewed legal Privacy Policy and Terms of Use.</p>
+      </div>
+    </section>
+
 </main>
 
 <footer>
@@ -359,6 +410,132 @@ async function signOut() {
 }
 
 // UPDATE LOGIN INTERFACE
+
+function isAdmin() {
+  return !!(currentUser && currentUser.app_metadata && currentUser.app_metadata.role === "admin");
+}
+
+function showSection(sectionId, button) {
+  document.querySelectorAll("#dashboard .app-section").forEach(section => {
+    section.classList.toggle("active", section.id === sectionId);
+  });
+  document.querySelectorAll("#dashboard .main-menu button[data-section]").forEach(item => {
+    item.classList.toggle("active", item === button);
+  });
+  if (sectionId === "episodesSection") loadEpisodes();
+}
+
+function setRoleInterface() {
+  const admin = isAdmin();
+  document.querySelectorAll(".admin-only").forEach(el => {
+    el.style.display = admin ? (el.classList.contains("main-menu") ? "inline-block" : "") : "none";
+  });
+  document.getElementById("accountRole").textContent = admin
+    ? "Role: Admin — full creator access"
+    : "Role: Listener — community and published episodes";
+  if (!admin && document.getElementById("creatorStudio").classList.contains("active")) {
+    showSection("creatorDashboard", document.querySelector('[data-section="creatorDashboard"]'));
+  }
+}
+
+async function loadEpisodes() {
+  const list = document.getElementById("episodesList");
+  if (!supabaseClient) return;
+  list.innerHTML = '<p class="empty">Loading episodes...</p>';
+  const { data, error } = await supabaseClient
+    .from("episodes")
+    .select("id,title,description,media_type,media_path,thumbnail_path,duration_seconds,published,published_at,created_at")
+    .eq("published", true)
+    .order("published_at", { ascending: false });
+  if (error) {
+    list.innerHTML = '<p class="empty">Unable to load episodes: ' + escapeHTML(error.message) + '</p>';
+    return;
+  }
+  if (!data || !data.length) {
+    list.innerHTML = '<p class="empty">No published episodes yet. Please check back soon.</p>';
+    return;
+  }
+  list.innerHTML = data.map(episode => {
+    const mediaUrl = supabaseClient.storage.from("podcast-media").getPublicUrl(episode.media_path).data.publicUrl;
+    const media = episode.media_type === "video"
+      ? '<video controls preload="metadata" src="' + escapeHTML(mediaUrl) + '"></video>'
+      : '<audio controls preload="metadata" src="' + escapeHTML(mediaUrl) + '"></audio>';
+    return '<article class="episode-card"><h3 class="gold">' + escapeHTML(episode.title) +
+      '</h3><p class="muted">' + escapeHTML(episode.description || "") + '</p>' + media +
+      '<div class="episode-actions"><button class="secondary" onclick="likeEpisode(\'' + episode.id + '\')">Like</button>' +
+      '<button class="secondary" onclick="commentOnEpisode(\'' + episode.id + '\')">Comment</button>' +
+      '<button class="secondary" onclick="shareEpisode(\'' + episode.id + '\',\'' + escapeHTML(episode.title).replace(/'/g,"&#039;") + '\')">Share</button></div>' +
+      '<div id="episodeComments-' + episode.id + '"></div></article>';
+  }).join("");
+}
+
+async function likeEpisode(episodeId) {
+  if (!currentUser) return alert("Please sign in to like an episode.");
+  const { error } = await supabaseClient.from("episode_likes").insert({episode_id:episodeId,user_id:currentUser.id});
+  if (error && !String(error.code).startsWith("23505")) alert(error.message);
+  else alert("Thanks for supporting this episode!");
+}
+
+async function commentOnEpisode(episodeId) {
+  if (!currentUser) return alert("Please sign in to comment.");
+  const body = prompt("Write your comment:");
+  if (!body || !body.trim()) return;
+  const { error } = await supabaseClient.from("episode_comments").insert({
+    episode_id:episodeId, author_id:currentUser.id, body:body.trim()
+  });
+  if (error) alert(error.message);
+  else alert("Your comment has been added.");
+}
+
+async function shareEpisode(episodeId, title) {
+  const url = window.location.origin + window.location.pathname + "#episode-" + episodeId;
+  if (navigator.share) {
+    try { await navigator.share({title:title, text:"Listen to " + title + " on CHOLPODCAST", url:url}); } catch (e) {}
+  } else if (navigator.clipboard) {
+    await navigator.clipboard.writeText(url);
+    alert("Episode link copied.");
+  } else alert(url);
+}
+
+async function uploadEpisode() {
+  if (!isAdmin()) return alert("Admin access is required.");
+  const title = document.getElementById("episodeTitle").value.trim();
+  const description = document.getElementById("episodeDescription").value.trim();
+  const file = document.getElementById("episodeMedia").files[0];
+  const publish = document.getElementById("episodePublish").checked;
+  const message = document.getElementById("studioMessage");
+  const button = document.getElementById("uploadEpisodeBtn");
+  if (!title || !file) { message.textContent = "Enter a title and choose an audio or video file."; return; }
+  const mediaType = file.type.startsWith("video/") ? "video" : "audio";
+  const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "_");
+  const path = currentUser.id + "/" + Date.now() + "-" + safeName;
+  button.disabled = true;
+  message.textContent = "Uploading media...";
+  try {
+    const { error: uploadError } = await supabaseClient.storage.from("podcast-media").upload(path,file,{upsert:false,contentType:file.type});
+    if (uploadError) throw uploadError;
+    message.textContent = "Saving episode...";
+    const { error: insertError } = await supabaseClient.from("episodes").insert({
+      title, description, media_type:mediaType, media_path:path,
+      published:publish, published_at:publish ? new Date().toISOString() : null,
+      created_by:currentUser.id
+    });
+    if (insertError) {
+      await supabaseClient.storage.from("podcast-media").remove([path]);
+      throw insertError;
+    }
+    message.textContent = publish ? "Episode uploaded and published." : "Episode uploaded as a draft.";
+    document.getElementById("episodeTitle").value = "";
+    document.getElementById("episodeDescription").value = "";
+    document.getElementById("episodeMedia").value = "";
+    await loadEpisodes();
+  } catch (error) {
+    message.textContent = "Upload failed: " + (error.message || "Please try again.");
+  } finally {
+    button.disabled = false;
+  }
+}
+
 function updateInterface(session) {
   currentUser = session ? session.user : null;
 
@@ -371,9 +548,13 @@ function updateInterface(session) {
   if (currentUser) {
     document.getElementById("userEmail").textContent =
       "Signed in as " + currentUser.email;
-
+    setRoleInterface();
+    showSection("creatorDashboard", document.querySelector('[data-section="creatorDashboard"]'));
     loadFeed();
+    loadEpisodes();
   } else {
+    document.getElementById("accountRole").textContent = "";
+    document.querySelectorAll(".admin-only").forEach(el => el.style.display = "none");
     document.getElementById("feed").innerHTML =
       '<p class="empty">Sign in to access your community.</p>';
   }
