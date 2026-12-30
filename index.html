@@ -271,15 +271,22 @@ footer {
     <section id="policySection" class="app-section">
       <div class="panel">
         <h2 class="gold">Policy &amp; Privacy</h2>
-        <h3>Account access</h3>
-        <p class="muted">Members may register as listeners. Creator Studio, episode uploads, publishing controls and administrative functions are reserved for the CHOLPODCAST Admin.</p>
-        <h3 style="margin-top:18px">Community standards</h3>
-        <p class="muted">Be respectful. Do not post threats, harassment, unlawful material, spam, or content that violates another person's rights. Admins may moderate content that breaches these standards.</p>
+        <h3>Account access and roles</h3>
+        <p class="muted">All registered members may participate in community features. Administrative tools and moderation decisions are restricted to the Admin and future personnel with explicitly assigned permissions. Ordinary members never receive administrative privileges.</p>
+        <h3 style="margin-top:18px">Respect and inclusion</h3>
+        <p class="muted">Different languages. Different cultures. Equal dignity. One safe community. Respect people regardless of nationality, race, ethnicity, religion, gender, language, culture or background. Respectful disagreement is allowed; abuse is not.</p>
+        <h3 style="margin-top:18px">Prohibited content and conduct</h3>
+        <p class="muted">Do not share nude or sexually explicit images, intimate images without consent, threats, targeted harassment, bullying, hate speech, discrimination, exploitation, scams, spam, unlawful material, or content that violates another person's privacy or rights. Sexual content involving minors is strictly prohibited and may be escalated to appropriate authorities where required.</p>
+        <h3 style="margin-top:18px">Reporting and fair moderation</h3>
+        <p class="muted">Use Report on a post or comment to alert moderators. Reports are signals for investigation, not automatic proof. Reviewers must consider evidence, context, language and cultural meaning. Automated keyword detection may flag content for human review; it must not automatically punish ambiguous language. Urgent safety risks may require immediate protective restrictions.</p>
+        <p class="muted">A first confirmed abusive-comment violation may result in removal and an official warning. Repeated confirmed abuse may result in a 90-day suspension. Serious threats, exploitation or severe abuse may result in immediate suspension or permanent removal. Members should receive notice and an opportunity to appeal, except where disclosure creates a safety or legal risk.</p>
         <h3 style="margin-top:18px">Privacy and account security</h3>
-        <p class="muted">Use a strong, unique password and keep your sign-in details private. Community content may be visible to other members. Do not share sensitive personal information in public posts or comments.</p>
+        <p class="muted">Use a strong, unique password and keep sign-in details private. Do not publish sensitive personal information. Reports and moderation records are restricted to authorized personnel and should be retained only as needed for safety, appeals and legal obligations.</p>
+        <h3 style="margin-top:18px">Age and safety</h3>
+        <p class="muted">CHOLPODCAST is intended for members aged 16 and older, subject to applicable local laws and additional age or consent requirements. Age checks and guardian-related processes must be privacy-preserving and legally reviewed before introduction. Never send identity documents through public posts or comments.</p>
         <h3 style="margin-top:18px">Copyright</h3>
-        <p class="muted">Only upload audio, video, images, or other material that you own or have permission to use. CHOLPODCAST may remove content reported to violate rights or platform rules.</p>
-        <p class="muted" style="margin-top:18px">These are initial in-platform guidelines, not a substitute for a formally reviewed legal Privacy Policy and Terms of Use.</p>
+        <p class="muted">Only share material you own or have permission to use. Content reported for copyright infringement may be reviewed and restricted where appropriate.</p>
+        <p class="muted" style="margin-top:18px">These are in-platform community rules. A formal Privacy Notice, Terms of Use, age policy and appeals procedure still require legal review before broad public rollout.</p>
       </div>
     </section>
 
@@ -684,6 +691,21 @@ async function showCommunityComments(postId) {
     '<button class="small-btn" onclick="submitCommunityComment(\'' + postId + '\')">Send Comment</button>';
   area.dataset.loaded = "true";
 }
+async function reportCommunityContent(targetType, targetId) {
+  if (!currentUser) return alert("Please sign in to report content.");
+  const choices = ["nudity_or_sexual_content","harassment_or_bullying","hate_or_discrimination","threats_or_violence","scam_or_spam","privacy_or_nonconsensual_sharing","child_safety","copyright","other"];
+  const answer = prompt("Report category number: 1 Nudity/sexual content, 2 Harassment/bullying, 3 Hate/discrimination, 4 Threats/violence, 5 Scam/spam, 6 Privacy, 7 Child safety, 8 Copyright, 9 Other");
+  const index = Number(answer)-1;
+  if (!Number.isInteger(index) || index<0 || index>=choices.length) return;
+  const details = prompt("Optional context (do not include passwords or identity documents):") || "";
+  const { error } = await supabaseClient.from("community_reports").insert({
+    reporter_id:currentUser.id,target_type:targetType,target_id:targetId,
+    category:choices[index],details:details.trim().slice(0,2000)||null
+  });
+  if (error) return alert("Report could not be submitted: "+error.message);
+  alert("Thank you. Your report has been sent privately for review.");
+}
+
 async function submitCommunityComment(postId) {
   const input = document.getElementById("comment-input-" + postId);
   const body = input ? input.value.trim() : "";
@@ -758,6 +780,7 @@ async function loadFeed() {
             <button class="secondary small-btn" onclick="showCommunityComments('${post.id}')">Comments</button>
             ${post.author_id !== currentUser.id ? `<button class="secondary small-btn" onclick="toggleFollow('${post.author_id}')">${followLabel}</button>` : ""}
             <button class="secondary small-btn" onclick="shareCommunityPost('${post.id}')">Share</button>
+            <button class="secondary small-btn" onclick="reportCommunityContent('post','${post.id}')">Report</button>
           </div>
           <div id="community-comments-${post.id}"></div>
         </article>
