@@ -579,9 +579,6 @@ function updateInterface(session) {
   authPanel.style.display = currentUser ? "none" : "block";
   dashboard.style.display = currentUser ? "block" : "none";
 
-  document.getElementById("logout")
-    .classList.toggle("hidden", !currentUser);
-
   if (currentUser) {
     document.getElementById("userEmail").textContent =
       "Signed in as " + currentUser.email;
