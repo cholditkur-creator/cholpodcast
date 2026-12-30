@@ -121,6 +121,7 @@ button:disabled { opacity: .55; cursor: not-allowed; }
 .episode-actions { display:flex; flex-wrap:wrap; gap:8px; margin-top:12px; }
 .episode-actions button { padding:9px 13px; }
 .admin-only { display:none; }
+.creator-only { display:none; }
 .field-label { display:block; margin:12px 0 5px; color:var(--muted); }
 
 .dashboard-top {
@@ -765,7 +766,9 @@ async function loadReports() {
       '<p class="post-body">' + details + '</p>' +
       '<div class="episode-actions">' +
       '<button class="secondary small-btn" onclick="updateReportStatus(&quot;' + report.id + '&quot;,&quot;under_review&quot;)">Under review</button>' +
-      '<button class="secondary small-btn" onclick="updateReportStatus(&quot;' + report.id + '&quot;,&quot;actioned&quot;)">Mark actioned</button>' +
+      '<button class="secondary small-btn" onclick="moderateReportedContent(&quot;' + report.id + '&quot;,&quot;remove&quot;)">Remove content</button>' +
+      '<button class="secondary small-btn" onclick="moderateReportedContent(&quot;' + report.id + '&quot;,&quot;warn&quot;)">Issue warning</button>' +
+      '<button class="secondary small-btn" onclick="moderateReportedContent(&quot;' + report.id + '&quot;,&quot;suspend&quot;)">Suspend 90 days</button>' +
       '<button class="secondary small-btn" onclick="updateReportStatus(&quot;' + report.id + '&quot;,&quot;dismissed&quot;)">Dismiss</button>' +
       '</div></article>';
   }).join("");
