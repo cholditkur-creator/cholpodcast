@@ -428,7 +428,7 @@ function showSection(sectionId, button) {
 function setRoleInterface() {
   const admin = isAdmin();
   document.querySelectorAll(".admin-only").forEach(el => {
-    el.style.display = admin ? (el.classList.contains("main-menu") ? "inline-block" : "") : "none";
+    el.style.display = admin ? "" : "none";
   });
   document.getElementById("accountRole").textContent = admin
     ? "Role: Admin — full creator access"
