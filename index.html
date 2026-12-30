@@ -633,6 +633,7 @@ async function updateInterface(session) {
     showSection("creatorDashboard", document.querySelector('[data-section="creatorDashboard"]'));
     loadFeed();
     loadEpisodes();
+    refreshNotificationCount();
   } else {
     document.getElementById("accountRole").textContent = "";
     document.querySelectorAll(".admin-only").forEach(el => el.style.display = "none");
@@ -695,6 +696,8 @@ async function toggleCommunityLike(postId) {
   } else {
     const { error } = await supabaseClient.from("community_likes").insert({post_id:postId,user_id:currentUser.id});
     if (error && error.code !== "23505") return alert(error.message);
+    const {data:post}=await supabaseClient.from("community_posts").select("author_id").eq("id",postId).maybeSingle();
+    if (post) await createActivityNotification(post.author_id,"like",postId,(currentProfile?.display_name || "A member")+" liked your post.");
   }
   const button = document.querySelector('#community-post-' + postId + ' button');
   if (button) button.textContent = existing ? "Like" : "Liked";
@@ -839,6 +842,8 @@ async function submitCommunityComment(postId) {
   if (!body) return alert("Write a comment first.");
   const { error } = await supabaseClient.from("community_comments").insert({post_id:postId,author_id:currentUser.id,body});
   if (error) return alert(error.message);
+  const {data:post}=await supabaseClient.from("community_posts").select("author_id").eq("id",postId).maybeSingle();
+  if (post) await createActivityNotification(post.author_id,"comment",postId,(currentProfile?.display_name || "A member")+" commented on your post.");
   const area = document.getElementById("community-comments-" + postId);
   if (area) area.dataset.loaded = "false";
   await showCommunityComments(postId);
@@ -855,6 +860,7 @@ async function toggleFollow(userId) {
   } else {
     const { error } = await supabaseClient.from("user_follows").insert({follower_id:currentUser.id,following_id:userId});
     if (error) return alert(error.message);
+    await createActivityNotification(userId,"follow",null,(currentProfile?.display_name || "A member")+" started following you.");
     alert("You are now following this member.");
   }
 }
@@ -969,6 +975,37 @@ async function moderateReportedContent(reportId, action) {
   await updateReportStatus(reportId,"actioned");
   alert(action === "remove" ? "Content hidden from the community." : action === "warn" ? "Warning recorded. Send the member a notice through an approved communication channel." : "Member suspended for 90 days.");
 }
+
+async function createActivityNotification(recipientId,type,targetId,message) {
+  if (!currentUser || !recipientId || recipientId === currentUser.id) return;
+  const {error} = await supabaseClient.from("notifications").insert({recipient_id:recipientId,actor_id:currentUser.id,notification_type:type,target_id:targetId,message});
+  if (error) console.warn("Notification could not be created:",error.message);
+  else await refreshNotificationCount();
+}
+async function refreshNotificationCount() {
+  if (!currentUser) return;
+  const {count,error} = await supabaseClient.from("notifications").select("id",{count:"exact",head:true}).is("read_at",null);
+  const badge=document.getElementById("notificationCount");
+  if (!badge) return;
+  if (error || !count) { badge.style.display="none"; return; }
+  badge.textContent=count>99?"99+":String(count);
+  badge.style.display="inline-block";
+}
+async function loadNotifications() {
+  const list=document.getElementById("notificationsList");
+  if (!currentUser || !list) return;
+  list.innerHTML='<p class="empty">Loading notifications...</p>';
+  const {data,error}=await supabaseClient.from("notifications").select("id,message,created_at,read_at").order("created_at",{ascending:false}).limit(50);
+  if (error) { list.innerHTML='<p class="message">Unable to load notifications: '+escapeHTML(error.message)+'</p>'; return; }
+  if (!data || !data.length) { list.innerHTML='<p class="empty">No notifications yet. New likes, comments and followers will appear here.</p>'; await refreshNotificationCount(); return; }
+  list.innerHTML=data.map(n=>'<article class="post" style="margin:12px 0;border-color:'+(n.read_at?'var(--border)':'var(--gold)')+'"><p>'+escapeHTML(n.message)+'</p><p class="post-meta">'+escapeHTML(new Date(n.created_at).toLocaleString())+' · '+(n.read_at?'Read':'New')+'</p></article>').join("");
+  const unread=data.filter(n=>!n.read_at).map(n=>n.id);
+  if (unread.length) {
+    const {error:readError}=await supabaseClient.from("notifications").update({read_at:new Date().toISOString()}).in("id",unread);
+    if (!readError) await refreshNotificationCount();
+  }
+}
+
 // RESTORE EXISTING SESSION
 async function initializeApp() {
   const { data, error } = await supabaseClient.auth.getSession();
