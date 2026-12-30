@@ -102,9 +102,18 @@ button:disabled { opacity: .55; cursor: not-allowed; }
 .hidden { display: none !important; }
 
 #dashboard { display: none; }
-.main-menu { display:flex; flex-wrap:wrap; gap:8px; margin:18px 0 24px; }
-.main-menu button { flex:1 1 145px; }
+.menu-bar { display:flex; align-items:center; justify-content:space-between; gap:12px; margin:18px 0 24px; }
+.menu-toggle { display:inline-flex; align-items:center; gap:9px; min-height:46px; }
+.menu-toggle .menu-symbol { font-size:20px; line-height:1; }
+.main-menu { display:none; flex-direction:column; align-items:stretch; gap:7px; margin:0 0 24px; padding:12px; background:var(--panel); border:1px solid var(--border); border-radius:14px; }
+.main-menu.open { display:flex; }
+.main-menu button { width:100%; text-align:left; background:transparent; color:var(--text); border:1px solid transparent; }
+.main-menu button:hover, .main-menu button:focus-visible { border-color:var(--gold); }
 .main-menu button.active { background:#fff; color:#151515; }
+@media(min-width:760px) {
+  .menu-bar { justify-content:flex-start; }
+  .main-menu { max-width:340px; }
+}
 .app-section { display:none; }
 .app-section.active { display:block; }
 .episode-card { background:var(--panel); border:1px solid var(--border); border-radius:14px; padding:20px; margin:14px 0; }
@@ -192,12 +201,19 @@ footer {
 
   <!-- PROTECTED DASHBOARD -->
   <section id="dashboard">
-    <nav class="main-menu" aria-label="CHOLPODCAST main menu">
+    <div class="menu-bar">
+      <button id="menuToggle" class="menu-toggle" type="button" aria-expanded="false" aria-controls="mainMenu" onclick="toggleMainMenu()">
+        <span class="menu-symbol" aria-hidden="true">☰</span><span>Main Menu</span>
+      </button>
+      <span class="muted">Your community, your voice.</span>
+    </div>
+    <nav id="mainMenu" class="main-menu" aria-label="CHOLPODCAST main menu">
       <button class="active" data-section="creatorDashboard" onclick="showSection('creatorDashboard',this)">Dashboard</button>
-      <button class="admin-only" data-section="creatorStudio" onclick="showSection('creatorStudio',this)">Creator Studio</button>
+      <button data-section="communitySection" onclick="showSection('communitySection',this)">Community Feed</button>
       <button data-section="episodesSection" onclick="showSection('episodesSection',this)">Podcast Episodes</button>
-      <button data-section="communitySection" onclick="showSection('communitySection',this)">Listener Interaction</button>
+      <button class="admin-only" data-section="creatorStudio" onclick="showSection('creatorStudio',this)">Creator Studio</button>
       <button data-section="policySection" onclick="showSection('policySection',this)">Policy &amp; Privacy</button>
+      <button type="button" onclick="signOut()">Logout</button>
     </nav>
 
     <section id="creatorDashboard" class="app-section active">
@@ -415,14 +431,30 @@ function isAdmin() {
   return !!(currentUser && currentUser.app_metadata && currentUser.app_metadata.role === "admin");
 }
 
+function toggleMainMenu() {
+  const menu = document.getElementById("mainMenu");
+  const toggle = document.getElementById("menuToggle");
+  const isOpen = menu.classList.toggle("open");
+  toggle.setAttribute("aria-expanded", String(isOpen));
+}
+
 function showSection(sectionId, button) {
+  if (sectionId === "creatorStudio" && !isAdmin()) {
+    alert("This area is restricted to authorized creators and administrators.");
+    return;
+  }
   document.querySelectorAll("#dashboard .app-section").forEach(section => {
     section.classList.toggle("active", section.id === sectionId);
   });
   document.querySelectorAll("#dashboard .main-menu button[data-section]").forEach(item => {
     item.classList.toggle("active", item === button);
   });
+  const menu = document.getElementById("mainMenu");
+  const toggle = document.getElementById("menuToggle");
+  menu.classList.remove("open");
+  toggle.setAttribute("aria-expanded", "false");
   if (sectionId === "episodesSection") loadEpisodes();
+  if (sectionId === "communitySection") loadFeed();
 }
 
 function setRoleInterface() {
