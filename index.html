@@ -468,9 +468,9 @@ async function loadEpisodes() {
       : '<audio controls preload="metadata" src="' + escapeHTML(mediaUrl) + '"></audio>';
     return '<article class="episode-card" id="episode-' + episode.id + '"><h3 class="gold">' + escapeHTML(episode.title) +
       '</h3><p class="muted">' + escapeHTML(episode.description || "") + '</p>' + media +
-      '<div class="episode-actions"><button class="secondary" onclick="likeEpisode(\\'' + episode.id + '\\')">Like</button>' +
-      '<button class="secondary" onclick="commentOnEpisode(\\'' + episode.id + '\\')">Comment</button>' +
-      '<button class="secondary" onclick="shareEpisode(\\'' + episode.id + '\\',\\'' + escapeHTML(episode.title).replace(/'/g,"&#039;") + '\\')">Share</button></div>' +
+      '<div class="episode-actions"><button class="secondary" onclick="likeEpisode(\'' + episode.id + '\')">Like</button>' +
+      '<button class="secondary" onclick="commentOnEpisode(\'' + episode.id + '\')">Comment</button>' +
+      '<button class="secondary" onclick="shareEpisode(\'' + episode.id + '\',\'' + escapeHTML(episode.title).replace(/'/g,"&#039;") + '\')">Share</button></div>' +
       '<div id="episodeComments-' + episode.id + '"></div></article>';
   }));
   list.innerHTML = cards.join("");
