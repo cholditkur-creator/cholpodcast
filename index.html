@@ -285,6 +285,8 @@ footer {
         <p class="muted">Private reports submitted by community members. Review context before taking action. Marking a report as actioned records the review outcome; it does not itself remove content or suspend an account.</p>
         <button class="secondary small-btn" type="button" onclick="loadReports()">Refresh Reports</button>
         <div id="moderationReportsList"><p class="empty">Open this section to load reports.</p></div>
+        <h3 class="gold" style="margin-top:24px">Member appeals</h3>
+        <div id="moderationAppealsList"><p class="empty">Appeals will appear here.</p></div>
       </div>
     </section>
 
@@ -310,6 +312,7 @@ footer {
         <textarea id="appealText" maxlength="4000" placeholder="Explain why you believe a moderation decision should be reviewed."></textarea>
         <button class="secondary small-btn" type="button" onclick="submitAppeal()">Submit appeal</button>
         <p class="muted" id="appealMessage"></p>
+        <div id="myAppeals" class="muted"></div>
         <p class="muted" style="margin-top:18px">These are in-platform community rules. A formal Privacy Notice, Terms of Use, age policy and appeals procedure still require legal review before broad public rollout.</p>
       </div>
     </section>
@@ -486,7 +489,8 @@ function showSection(sectionId, button) {
   toggle.setAttribute("aria-expanded", "false");
   if (sectionId === "episodesSection") loadEpisodes();
   if (sectionId === "communitySection") loadFeed();
-  if (sectionId === "moderationSection") loadReports();
+  if (sectionId === "moderationSection") { loadReports(); loadAppeals(); }
+  if (sectionId === "policySection") loadMyAppeals();
 }
 
 async function setRoleInterface() {
@@ -774,6 +778,30 @@ async function loadReports() {
   }).join("");
 }
 
+
+async function loadAppeals() {
+  if (!isAdmin()) return;
+  const list = document.getElementById("moderationAppealsList");
+  const { data, error } = await supabaseClient.from("community_appeals")
+    .select("id,user_id,appeal_text,status,created_at").order("created_at",{ascending:false}).limit(100);
+  if (error) { list.innerHTML = '<p class="message">Unable to load appeals: ' + escapeHTML(error.message) + '</p>'; return; }
+  if (!data?.length) { list.innerHTML = '<p class="empty">No appeals have been submitted.</p>'; return; }
+  list.innerHTML = data.map(a => '<article class="post"><p class="post-meta">' + escapeHTML(a.user_id) + ' · ' + escapeHTML(a.status) + ' · ' + escapeHTML(new Date(a.created_at).toLocaleString()) + '</p><p class="post-body">' + escapeHTML(a.appeal_text) + '</p><div class="episode-actions"><button class="secondary small-btn" onclick="updateAppealStatus(&quot;' + a.id + '&quot;,&quot;under_review&quot;)">Under review</button><button class="secondary small-btn" onclick="updateAppealStatus(&quot;' + a.id + '&quot;,&quot;upheld&quot;)">Uphold decision</button><button class="secondary small-btn" onclick="updateAppealStatus(&quot;' + a.id + '&quot;,&quot;overturned&quot;)">Overturn decision</button></div></article>').join("");
+}
+async function updateAppealStatus(appealId,status) {
+  if (!isAdmin() || !["under_review","upheld","overturned"].includes(status)) return;
+  const reviewer_note = (prompt("Optional appeal review note:") || "").trim().slice(0,2000);
+  const { error } = await supabaseClient.from("community_appeals").update({status,reviewer_note,reviewed_by:currentUser.id,reviewed_at:new Date().toISOString()}).eq("id",appealId);
+  if (error) return alert("Appeal could not be updated: " + error.message);
+  await loadAppeals();
+}
+async function loadMyAppeals() {
+  if (!currentUser) return;
+  const area = document.getElementById("myAppeals");
+  const { data, error } = await supabaseClient.from("community_appeals").select("status,created_at,reviewer_note").eq("user_id",currentUser.id).order("created_at",{ascending:false}).limit(20);
+  if (error) { area.textContent = "Unable to load your appeals."; return; }
+  area.innerHTML = data?.length ? "<h4 style='margin-top:14px'>Your appeal history</h4>" + data.map(a => '<p class="post-meta">Status: ' + escapeHTML(a.status) + ' · ' + escapeHTML(new Date(a.created_at).toLocaleString()) + (a.reviewer_note ? '<br>Review note: ' + escapeHTML(a.reviewer_note) : '') + '</p>').join("") : "You have not submitted an appeal yet.";
+}
 async function updateReportStatus(reportId, status) {
   if (!isAdmin()) return alert("Administrator access is required.");
   const allowed = ["under_review","actioned","dismissed"];
