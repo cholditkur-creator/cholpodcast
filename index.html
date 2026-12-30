@@ -630,9 +630,29 @@ async function showCommunityComments(postId) {
   if (!area) return;
   if (area.dataset.loaded === "true") { area.innerHTML = ""; area.dataset.loaded = "false"; return; }
   area.innerHTML = '<p class="muted">Loading comments...</p>';
-  const { data, error } = await supabaseClient.from("community_comments").select("id,author_id,body,created_at").eq("post_id",postId).order("created_at",{ascending:true});
+  const { data, error } = await supabaseClient.from("community_comments")
+    .select("id,author_id,body,created_at").eq("post_id",postId)
+    .order("created_at",{ascending:true}).limit(100);
   if (error) { area.innerHTML = '<p class="message">' + escapeHTML(error.message) + '</p>'; return; }
-  area.innerHTML = (data || []).map(c => '<p class="post-meta"><strong>' + escapeHTML(c.author_id === currentUser.id ? "You" : "Community member") + ':</strong> ' + escapeHTML(c.body) + '</p>').join("") +
+  const commenterIds = [...new Set((data || []).map(c => c.author_id))];
+  let profileMap = {};
+  if (commenterIds.length) {
+    const { data: profiles, error: profileError } = await supabaseClient.from("profiles")
+      .select("id,display_name,avatar_url").in("id",commenterIds);
+    if (!profileError) (profiles || []).forEach(p => { profileMap[p.id] = p; });
+  }
+  const commentsHTML = (data || []).map(c => {
+    const profile = profileMap[c.author_id] || {};
+    const name = profile.display_name || "Community Member";
+    const avatar = profile.avatar_url
+      ? '<img src="' + escapeHTML(profile.avatar_url) + '" alt="" style="width:30px;height:30px;border-radius:50%;object-fit:cover;vertical-align:middle;margin-right:8px">'
+      : "";
+    return '<div class="post-meta" style="padding:9px 0;border-bottom:1px solid var(--border)">' +
+      '<strong class="gold">' + avatar + escapeHTML(name) + '</strong>' +
+      '<span class="muted"> · ' + escapeHTML(new Date(c.created_at).toLocaleString()) + '</span>' +
+      '<p class="post-body">' + escapeHTML(c.body) + '</p></div>';
+  }).join("");
+  area.innerHTML = (commentsHTML || '<p class="muted">No comments yet. Start the conversation.</p>') +
     '<textarea id="comment-input-' + postId + '" placeholder="Write a comment..." maxlength="2000"></textarea>' +
     '<button class="small-btn" onclick="submitCommunityComment(\'' + postId + '\')">Send Comment</button>';
   area.dataset.loaded = "true";
@@ -673,71 +693,51 @@ async function shareCommunityPost(postId) {
 // LOAD COMMUNITY FEED
 async function loadFeed() {
   const feed = document.getElementById("feed");
-
-  if (!currentUser) {
-    feed.innerHTML = '<p class="empty">Please sign in to continue.</p>';
-    return;
-  }
-
+  if (!currentUser) { feed.innerHTML = '<p class="empty">Please sign in to continue.</p>'; return; }
   feed.innerHTML = '<p class="empty">Loading posts...</p>';
-
   try {
-    const { data: posts, error } = await supabaseClient
-      .from("community_posts")
-      .select("id, author_id, body, created_at")
-      .order("created_at", { ascending: false })
-      .limit(50);
-
-    if (error) {
-      feed.innerHTML =
-        '<p class="empty">Unable to load posts: ' +
-        escapeHTML(error.message) + '</p>';
-      return;
-    }
-
-    if (!posts || posts.length === 0) {
-      feed.innerHTML =
-        '<p class="empty">No community posts yet. Be the first to share something!</p>';
-      return;
-    }
-
-    const authorIds = [...new Set(posts.map(post => post.author_id))];
-
-    const { data: profiles } = await supabaseClient
-      .from("profiles")
-      .select("id, display_name")
-      .in("id", authorIds);
-
+    const { data: posts, error } = await supabaseClient.from("community_posts")
+      .select("id,author_id,body,created_at").order("created_at",{ascending:false}).limit(50);
+    if (error) { feed.innerHTML = '<p class="empty">Unable to load posts: ' + escapeHTML(error.message) + '</p>'; return; }
+    if (!posts || !posts.length) { feed.innerHTML = '<p class="empty">No community posts yet. Be the first to share something!</p>'; return; }
+    const postIds = posts.map(p => p.id);
+    const userIds = [...new Set(posts.map(p => p.author_id))];
+    const [{ data: profiles }, { data: likes }, { data: follows }] = await Promise.all([
+      supabaseClient.from("profiles").select("id,display_name,avatar_url").in("id",userIds),
+      supabaseClient.from("community_likes").select("post_id,user_id").in("post_id",postIds),
+      supabaseClient.from("user_follows").select("following_id").eq("follower_id",currentUser.id)
+    ]);
     const profileMap = {};
-    (profiles || []).forEach(profile => {
-      profileMap[profile.id] = profile.display_name;
-    });
-
+    (profiles || []).forEach(p => { profileMap[p.id] = p; });
+    const likedSet = new Set((likes || []).filter(l => l.user_id === currentUser.id).map(l => l.post_id));
+    const followedSet = new Set((follows || []).map(f => f.following_id));
+    const likeCounts = {};
+    (likes || []).forEach(l => { likeCounts[l.post_id] = (likeCounts[l.post_id] || 0) + 1; });
     feed.innerHTML = posts.map(post => {
-      const author = profileMap[post.author_id] ||
-        (post.author_id === currentUser.id ? currentUser.email : "Community Member");
-
+      const profile = profileMap[post.author_id] || {};
+      const author = profile.display_name || "Community Member";
+      const avatar = profile.avatar_url
+        ? '<img src="' + escapeHTML(profile.avatar_url) + '" alt="" style="width:38px;height:38px;border-radius:50%;object-fit:cover;vertical-align:middle;margin-right:10px">'
+        : "";
       const date = new Date(post.created_at).toLocaleString();
-
+      const followLabel = followedSet.has(post.author_id) ? "Following" : "Follow";
       return `
         <article class="post" id="community-post-${post.id}">
-          <strong class="gold">${escapeHTML(author)}</strong>
+          <div>${avatar}<strong class="gold">${escapeHTML(author)}</strong></div>
           <div class="post-meta">${escapeHTML(date)}</div>
           <p class="post-body">${escapeHTML(post.body)}</p>
           <div class="episode-actions">
-            <button class="secondary small-btn" onclick="toggleCommunityLike('${post.id}')">Like</button>
-            <button class="secondary small-btn" onclick="showCommunityComments('${post.id}')">Comment</button>
-            ${post.author_id !== currentUser.id ? `<button class="secondary small-btn" onclick="toggleFollow('${post.author_id}')">Follow</button>` : ""}
+            <button class="secondary small-btn" onclick="toggleCommunityLike('${post.id}')">${likedSet.has(post.id) ? "Liked" : "Like"} · ${likeCounts[post.id] || 0}</button>
+            <button class="secondary small-btn" onclick="showCommunityComments('${post.id}')">Comments</button>
+            ${post.author_id !== currentUser.id ? `<button class="secondary small-btn" onclick="toggleFollow('${post.author_id}')">${followLabel}</button>` : ""}
             <button class="secondary small-btn" onclick="shareCommunityPost('${post.id}')">Share</button>
           </div>
           <div id="community-comments-${post.id}"></div>
         </article>
       `;
     }).join("");
-
   } catch (error) {
-    feed.innerHTML =
-      '<p class="empty">Something went wrong while loading posts.</p>';
+    feed.innerHTML = '<p class="empty">Something went wrong while loading posts.</p>';
   }
 }
 
