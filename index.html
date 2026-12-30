@@ -616,7 +616,7 @@ async function uploadEpisode() {
   }
 }
 
-function updateInterface(session) {
+async function updateInterface(session) {
   currentUser = session ? session.user : null;
 
   authPanel.style.display = currentUser ? "none" : "block";
