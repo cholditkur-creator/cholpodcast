@@ -231,7 +231,7 @@ footer {
 const SUPABASE_URL = "https://jobfvrwkkavlyrwppmed.supabase.co";
 const SUPABASE_KEY = "sb_publishable_KMdRLRSWZqcOrxW33Vs9Iw_aCJ2IJFM";
 
-let supabase = null;
+let supabaseClient = null;
 
 const authPanel = document.getElementById("auth");
 const dashboard = document.getElementById("dashboard");
@@ -262,7 +262,7 @@ function escapeHTML(value) {
 
 // SIGN IN
 async function signIn() {
-  if (!supabase) return showAuthMessage("Login service is not ready. Please wait a moment and try again.");
+  if (!supabaseClient) return showAuthMessage("Login service is not ready. Please wait a moment and try again.");
   const email = document.getElementById("email").value.trim();
   const password = document.getElementById("password").value;
 
@@ -275,7 +275,7 @@ async function signIn() {
   showAuthMessage("Signing in...");
 
   try {
-    const { error } = await supabase.auth.signInWithPassword({
+    const { error } = await supabaseClient.auth.signInWithPassword({
       email,
       password
     });
@@ -291,7 +291,7 @@ async function signIn() {
 
 // CREATE ACCOUNT
 async function signUp() {
-  if (!supabase) return showAuthMessage("Login service is not ready. Please wait a moment and try again.");
+  if (!supabaseClient) return showAuthMessage("Login service is not ready. Please wait a moment and try again.");
   const email = document.getElementById("email").value.trim();
   const password = document.getElementById("password").value;
   const displayName = document.getElementById("displayName").value.trim();
@@ -307,7 +307,7 @@ async function signUp() {
   showAuthMessage("Creating your account...");
 
   try {
-    const { data, error } = await supabase.auth.signUp({
+    const { data, error } = await supabaseClient.auth.signUp({
       email,
       password,
       options: {
@@ -330,7 +330,7 @@ async function signUp() {
 
 // PASSWORD RESET
 async function resetPassword() {
-  if (!supabase) return showAuthMessage("Login service is not ready. Please wait a moment and try again.");
+  if (!supabaseClient) return showAuthMessage("Login service is not ready. Please wait a moment and try again.");
   const email = document.getElementById("email").value.trim();
 
   if (!email) {
@@ -339,7 +339,7 @@ async function resetPassword() {
 
   showAuthMessage("Sending password reset instructions...");
 
-  const { error } = await supabase.auth.resetPasswordForEmail(email, {
+  const { error } = await supabaseClient.auth.resetPasswordForEmail(email, {
     redirectTo: window.location.origin
   });
 
@@ -350,8 +350,8 @@ async function resetPassword() {
 
 // SIGN OUT
 async function signOut() {
-  if (!supabase) return showAuthMessage("Login service is not ready. Please try again.");
-  const { error } = await supabase.auth.signOut();
+  if (!supabaseClient) return showAuthMessage("Login service is not ready. Please try again.");
+  const { error } = await supabaseClient.auth.signOut();
 
   if (error) {
     showPostMessage(error.message);
@@ -400,7 +400,7 @@ async function createPost() {
   showPostMessage("Publishing your post...");
 
   try {
-    const { error } = await supabase
+    const { error } = await supabaseClient
       .from("community_posts")
       .insert({
         author_id: currentUser.id,
@@ -433,7 +433,7 @@ async function loadFeed() {
   feed.innerHTML = '<p class="empty">Loading posts...</p>';
 
   try {
-    const { data: posts, error } = await supabase
+    const { data: posts, error } = await supabaseClient
       .from("community_posts")
       .select("id, author_id, body, created_at")
       .order("created_at", { ascending: false })
@@ -454,7 +454,7 @@ async function loadFeed() {
 
     const authorIds = [...new Set(posts.map(post => post.author_id))];
 
-    const { data: profiles } = await supabase
+    const { data: profiles } = await supabaseClient
       .from("profiles")
       .select("id, display_name")
       .in("id", authorIds);
@@ -487,7 +487,7 @@ async function loadFeed() {
 
 // RESTORE EXISTING SESSION
 async function initializeApp() {
-  const { data, error } = await supabase.auth.getSession();
+  const { data, error } = await supabaseClient.auth.getSession();
 
   if (error) {
     showAuthMessage(error.message);
@@ -511,8 +511,8 @@ async function startApp() {
   }
 
   try {
-    supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
-    supabase.auth.onAuthStateChange((event, session) => {
+    supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+    supabaseClient.auth.onAuthStateChange((event, session) => {
       updateInterface(session);
     });
     await initializeApp();
