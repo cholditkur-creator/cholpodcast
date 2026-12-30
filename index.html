@@ -170,9 +170,9 @@ footer {
     <input id="password" type="password"
       placeholder="Password" autocomplete="current-password">
 
-    <button class="btn" id="signInBtn" onclick="signIn()">Sign In</button>
-    <button class="btn secondary" id="signUpBtn" onclick="signUp()">Create Account</button>
-    <button class="btn secondary" onclick="resetPassword()">Forgot Password?</button>
+    <button type="button" class="btn" id="signInBtn">Sign In</button>
+    <button type="button" class="btn secondary" id="signUpBtn">Create Account</button>
+    <button type="button" class="btn secondary" id="resetPasswordBtn">Forgot Password?</button>
 
     <p id="authMessage" class="message" aria-live="polite"></p>
   </section>
@@ -225,6 +225,7 @@ footer {
   <p>Your Voice. Your Vision.</p>
 </footer>
 
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
 // CHOLPODCAST SUPABASE CONNECTION
 const SUPABASE_URL = "https://jobfvrwkkavlyrwppmed.supabase.co";
@@ -496,29 +497,20 @@ async function initializeApp() {
   updateInterface(data.session);
 }
 
-// Load the authentication SDK with a second CDN as a fallback.
-function loadSupabaseSdk(url) {
-  return new Promise((resolve, reject) => {
-    const script = document.createElement("script");
-    script.src = url;
-    script.async = true;
-    script.onload = () => {
-      if (window.supabase && typeof window.supabase.createClient === "function") resolve();
-      else reject(new Error("Supabase SDK loaded without its browser client."));
-    };
-    script.onerror = () => reject(new Error("Could not load " + url));
-    document.head.appendChild(script);
-  });
-}
+// Bind authentication actions directly to the real buttons.
+document.getElementById("signInBtn").addEventListener("click", signIn);
+document.getElementById("signUpBtn").addEventListener("click", signUp);
+document.getElementById("resetPasswordBtn").addEventListener("click", resetPassword);
 
+// Initialize Supabase synchronously from the official browser CDN build.
+// If the SDK is unavailable, keep the buttons responsive and show a clear message.
 async function startApp() {
-  try {
-    try {
-      await loadSupabaseSdk("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0");
-    } catch (primaryError) {
-      await loadSupabaseSdk("https://unpkg.com/@supabase/supabase-js@2.121.0");
-    }
+  if (!window.supabase || typeof window.supabase.createClient !== "function") {
+    showAuthMessage("Login service could not load. Please reload the page or check your connection.");
+    return;
+  }
 
+  try {
     supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
     supabase.auth.onAuthStateChange((event, session) => {
       updateInterface(session);
@@ -526,7 +518,7 @@ async function startApp() {
     await initializeApp();
   } catch (error) {
     console.error("CHOLPODCAST authentication startup failed:", error);
-    showAuthMessage("Login service could not start. Check your internet connection and reload this page.");
+    showAuthMessage("Login service could not start: " + (error.message || "Please reload the page."));
   }
 }
 
