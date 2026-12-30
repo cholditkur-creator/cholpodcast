@@ -455,18 +455,25 @@ async function loadEpisodes() {
     list.innerHTML = '<p class="empty">No published episodes yet. Please check back soon.</p>';
     return;
   }
-  list.innerHTML = data.map(episode => {
-    const mediaUrl = supabaseClient.storage.from("podcast-media").getPublicUrl(episode.media_path).data.publicUrl;
+  const cards = await Promise.all(data.map(async episode => {
+    const { data: signed, error: signedError } = await supabaseClient.storage
+      .from("podcast-media").createSignedUrl(episode.media_path, 3600);
+    if (signedError) {
+      return '<article class="episode-card"><h3 class="gold">' + escapeHTML(episode.title) +
+        '</h3><p class="muted">Media is temporarily unavailable.</p></article>';
+    }
+    const mediaUrl = signed.signedUrl;
     const media = episode.media_type === "video"
       ? '<video controls preload="metadata" src="' + escapeHTML(mediaUrl) + '"></video>'
       : '<audio controls preload="metadata" src="' + escapeHTML(mediaUrl) + '"></audio>';
-    return '<article class="episode-card"><h3 class="gold">' + escapeHTML(episode.title) +
+    return '<article class="episode-card" id="episode-' + episode.id + '"><h3 class="gold">' + escapeHTML(episode.title) +
       '</h3><p class="muted">' + escapeHTML(episode.description || "") + '</p>' + media +
-      '<div class="episode-actions"><button class="secondary" onclick="likeEpisode(\'' + episode.id + '\')">Like</button>' +
-      '<button class="secondary" onclick="commentOnEpisode(\'' + episode.id + '\')">Comment</button>' +
-      '<button class="secondary" onclick="shareEpisode(\'' + episode.id + '\',\'' + escapeHTML(episode.title).replace(/'/g,"&#039;") + '\')">Share</button></div>' +
+      '<div class="episode-actions"><button class="secondary" onclick="likeEpisode(\\'' + episode.id + '\\')">Like</button>' +
+      '<button class="secondary" onclick="commentOnEpisode(\\'' + episode.id + '\\')">Comment</button>' +
+      '<button class="secondary" onclick="shareEpisode(\\'' + episode.id + '\\',\\'' + escapeHTML(episode.title).replace(/'/g,"&#039;") + '\\')">Share</button></div>' +
       '<div id="episodeComments-' + episode.id + '"></div></article>';
-  }).join("");
+  }));
+  list.innerHTML = cards.join("");
 }
 
 async function likeEpisode(episodeId) {
