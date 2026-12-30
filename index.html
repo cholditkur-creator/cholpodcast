@@ -609,6 +609,67 @@ async function createPost() {
   }
 }
 
+
+// COMMUNITY POST INTERACTIONS
+async function toggleCommunityLike(postId) {
+  if (!currentUser) return alert("Please sign in to like this post.");
+  const { data: existing, error: readError } = await supabaseClient.from("community_likes").select("post_id").eq("post_id",postId).eq("user_id",currentUser.id).maybeSingle();
+  if (readError) return alert(readError.message);
+  if (existing) {
+    const { error } = await supabaseClient.from("community_likes").delete().eq("post_id",postId).eq("user_id",currentUser.id);
+    if (error) return alert(error.message);
+  } else {
+    const { error } = await supabaseClient.from("community_likes").insert({post_id:postId,user_id:currentUser.id});
+    if (error && error.code !== "23505") return alert(error.message);
+  }
+  const button = document.querySelector('#community-post-' + postId + ' button');
+  if (button) button.textContent = existing ? "Like" : "Liked";
+}
+async function showCommunityComments(postId) {
+  const area = document.getElementById("community-comments-" + postId);
+  if (!area) return;
+  if (area.dataset.loaded === "true") { area.innerHTML = ""; area.dataset.loaded = "false"; return; }
+  area.innerHTML = '<p class="muted">Loading comments...</p>';
+  const { data, error } = await supabaseClient.from("community_comments").select("id,author_id,body,created_at").eq("post_id",postId).order("created_at",{ascending:true});
+  if (error) { area.innerHTML = '<p class="message">' + escapeHTML(error.message) + '</p>'; return; }
+  area.innerHTML = (data || []).map(c => '<p class="post-meta"><strong>' + escapeHTML(c.author_id === currentUser.id ? "You" : "Community member") + ':</strong> ' + escapeHTML(c.body) + '</p>').join("") +
+    '<textarea id="comment-input-' + postId + '" placeholder="Write a comment..." maxlength="2000"></textarea>' +
+    '<button class="small-btn" onclick="submitCommunityComment(\'' + postId + '\')">Send Comment</button>';
+  area.dataset.loaded = "true";
+}
+async function submitCommunityComment(postId) {
+  const input = document.getElementById("comment-input-" + postId);
+  const body = input ? input.value.trim() : "";
+  if (!body) return alert("Write a comment first.");
+  const { error } = await supabaseClient.from("community_comments").insert({post_id:postId,author_id:currentUser.id,body});
+  if (error) return alert(error.message);
+  const area = document.getElementById("community-comments-" + postId);
+  if (area) area.dataset.loaded = "false";
+  await showCommunityComments(postId);
+}
+async function toggleFollow(userId) {
+  if (!currentUser) return alert("Please sign in to follow members.");
+  if (userId === currentUser.id) return;
+  const { data: existing, error: readError } = await supabaseClient.from("user_follows").select("follower_id").eq("follower_id",currentUser.id).eq("following_id",userId).maybeSingle();
+  if (readError) return alert(readError.message);
+  if (existing) {
+    const { error } = await supabaseClient.from("user_follows").delete().eq("follower_id",currentUser.id).eq("following_id",userId);
+    if (error) return alert(error.message);
+    alert("You unfollowed this member.");
+  } else {
+    const { error } = await supabaseClient.from("user_follows").insert({follower_id:currentUser.id,following_id:userId});
+    if (error) return alert(error.message);
+    alert("You are now following this member.");
+  }
+}
+async function shareCommunityPost(postId) {
+  const url = window.location.origin + window.location.pathname + "#community-post-" + postId;
+  if (navigator.share) {
+    try { await navigator.share({title:"CHOLPODCAST Community",text:"View this community post",url}); } catch (e) {}
+  } else if (navigator.clipboard) {
+    try { await navigator.clipboard.writeText(url); alert("Post link copied."); } catch (e) { alert(url); }
+  } else alert(url);
+}
 // LOAD COMMUNITY FEED
 async function loadFeed() {
   const feed = document.getElementById("feed");
@@ -659,10 +720,17 @@ async function loadFeed() {
       const date = new Date(post.created_at).toLocaleString();
 
       return `
-        <article class="post">
+        <article class="post" id="community-post-${post.id}">
           <strong class="gold">${escapeHTML(author)}</strong>
           <div class="post-meta">${escapeHTML(date)}</div>
           <p class="post-body">${escapeHTML(post.body)}</p>
+          <div class="episode-actions">
+            <button class="secondary small-btn" onclick="toggleCommunityLike('${post.id}')">Like</button>
+            <button class="secondary small-btn" onclick="showCommunityComments('${post.id}')">Comment</button>
+            ${post.author_id !== currentUser.id ? `<button class="secondary small-btn" onclick="toggleFollow('${post.author_id}')">Follow</button>` : ""}
+            <button class="secondary small-btn" onclick="shareCommunityPost('${post.id}')">Share</button>
+          </div>
+          <div id="community-comments-${post.id}"></div>
         </article>
       `;
     }).join("");
