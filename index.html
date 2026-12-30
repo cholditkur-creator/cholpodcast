@@ -209,6 +209,7 @@ footer {
     <nav id="mainMenu" class="main-menu" aria-label="CHOLPODCAST main menu">
       <button class="active" data-section="creatorDashboard" onclick="showSection('creatorDashboard',this)">Dashboard</button>
       <button data-section="communitySection" onclick="showSection('communitySection',this)">Community Feed</button>
+      <button data-section="profileAccess" onclick="showSection('profileAccess',this)">Member Profile &amp; Creator Access</button>
       <button data-section="episodesSection" onclick="showSection('episodesSection',this)">Podcast Episodes</button>
       <button class="creator-only" data-section="creatorStudio" onclick="showSection('creatorStudio',this)">Creator Studio</button>
       <button class="admin-only" data-section="moderationSection" onclick="showSection('moderationSection',this)">Moderation Reports</button>
@@ -225,15 +226,6 @@ footer {
         </div>
         <button class="secondary small-btn" onclick="loadFeed()">Refresh Feed</button>
       </div>
-      <div class="feature" id="profileSetup">
-        <h2 class="gold">Member profile & creator access</h2>
-        <p class="muted" id="creatorEligibilityMessage">Complete your profile and accept the Community Standards to unlock creator tools after email verification.</p>
-        <label class="field-label" for="profileDisplayName">Display name</label>
-        <input id="profileDisplayName" maxlength="80" placeholder="Your public display name">
-        <button class="secondary small-btn" type="button" onclick="saveMemberProfile()">Save profile</button>
-        <button class="secondary small-btn" type="button" onclick="acceptCommunityStandards()">Accept Community Standards</button>
-        <p class="muted" id="standardsStatus"></p>
-      </div>
       <div class="feature">
         <h2 class="gold">Your CHOLPODCAST Community</h2>
         <p class="muted">Your home for conversations, ideas, leadership and inspiration.</p>
@@ -242,6 +234,20 @@ footer {
         <h2>Start listening</h2>
         <p class="muted">Explore published podcast episodes and join the conversation.</p>
         <button onclick="showSection('episodesSection',document.querySelector('[data-section=episodesSection]'))">Explore Episodes</button>
+      </div>
+    </section>
+
+    <section id="profileAccess" class="app-section">
+      <div class="panel">
+<div class="feature" id="profileSetup">
+        <h2 class="gold">Member profile & creator access</h2>
+        <p class="muted" id="creatorEligibilityMessage">Complete your profile and accept the Community Standards to unlock creator tools after email verification.</p>
+        <label class="field-label" for="profileDisplayName">Display name</label>
+        <input id="profileDisplayName" maxlength="80" placeholder="Your public display name">
+        <button class="secondary small-btn" type="button" onclick="saveMemberProfile()">Save profile</button>
+        <button class="secondary small-btn" type="button" onclick="acceptCommunityStandards()">Accept Community Standards</button>
+        <p class="muted" id="standardsStatus"></p>
+      </div>
       </div>
     </section>
 
