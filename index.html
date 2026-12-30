@@ -207,10 +207,10 @@ footer {
       <span class="muted">Your community, your voice.</span>
     </div>
     <nav id="mainMenu" class="main-menu" aria-label="CHOLPODCAST main menu">
-      <button class="active" data-section="creatorDashboard" onclick="showSection('creatorDashboard',this)">Dashboard</button>
+      <button class="active" data-section="creatorDashboard" onclick="showSection('creatorDashboard',this)">Your Podcast Community</button>
+      <button data-section="episodesSection" onclick="showSection('episodesSection',this)">Start Listening</button>
       <button data-section="communitySection" onclick="showSection('communitySection',this)">Community Feed</button>
       <button data-section="profileAccess" onclick="showSection('profileAccess',this)">Member Profile &amp; Creator Access</button>
-      <button data-section="episodesSection" onclick="showSection('episodesSection',this)">Podcast Episodes</button>
       <button class="creator-only" data-section="creatorStudio" onclick="showSection('creatorStudio',this)">Creator Studio</button>
       <button class="admin-only" data-section="moderationSection" onclick="showSection('moderationSection',this)">Moderation Reports</button>
       <button data-section="policySection" onclick="showSection('policySection',this)">Policy &amp; Privacy</button>
@@ -224,17 +224,8 @@ footer {
           <p id="userEmail" class="gold"></p>
           <p id="accountRole" class="muted"></p>
         </div>
-        <button class="secondary small-btn" onclick="loadFeed()">Refresh Feed</button>
-      </div>
-      <div class="feature">
-        <h2 class="gold">Your CHOLPODCAST Community</h2>
-        <p class="muted">Your home for conversations, ideas, leadership and inspiration.</p>
-      </div>
-      <div class="feature">
-        <h2>Start listening</h2>
-        <p class="muted">Explore published podcast episodes and join the conversation.</p>
-        <button onclick="showSection('episodesSection',document.querySelector('[data-section=episodesSection]'))">Explore Episodes</button>
-      </div>
+        </div>
+      <p class="muted">Your home for conversations, ideas, leadership and inspiration.</p>
     </section>
 
     <section id="profileAccess" class="app-section">
@@ -281,7 +272,10 @@ footer {
         <button id="publishBtn" onclick="createPost()">Publish Post</button>
         <p id="postMessage" class="message" aria-live="polite"></p>
       </div>
-      <h2 class="section-heading">Community Feed</h2>
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap">
+        <h2 class="section-heading">Community Feed</h2>
+        <button class="secondary small-btn" type="button" onclick="loadFeed()">Refresh Feed</button>
+      </div>
       <div id="feed"><p class="empty">Loading community posts...</p></div>
     </section>
 
