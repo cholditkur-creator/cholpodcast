@@ -209,7 +209,7 @@ footer {
       <button class="active" data-section="creatorDashboard" onclick="showSection('creatorDashboard',this)">Dashboard</button>
       <button data-section="communitySection" onclick="showSection('communitySection',this)">Community Feed</button>
       <button data-section="episodesSection" onclick="showSection('episodesSection',this)">Podcast Episodes</button>
-      <button class="admin-only" data-section="creatorStudio" onclick="showSection('creatorStudio',this)">Creator Studio</button>
+      <button class="creator-only" data-section="creatorStudio" onclick="showSection('creatorStudio',this)">Creator Studio</button>
       <button class="admin-only" data-section="moderationSection" onclick="showSection('moderationSection',this)">Moderation Reports</button>
       <button data-section="policySection" onclick="showSection('policySection',this)">Policy &amp; Privacy</button>
       <button type="button" onclick="signOut()">Logout</button>
@@ -224,6 +224,15 @@ footer {
         </div>
         <button class="secondary small-btn" onclick="loadFeed()">Refresh Feed</button>
       </div>
+      <div class="feature" id="profileSetup">
+        <h2 class="gold">Member profile & creator access</h2>
+        <p class="muted" id="creatorEligibilityMessage">Complete your profile and accept the Community Standards to unlock creator tools after email verification.</p>
+        <label class="field-label" for="profileDisplayName">Display name</label>
+        <input id="profileDisplayName" maxlength="80" placeholder="Your public display name">
+        <button class="secondary small-btn" type="button" onclick="saveMemberProfile()">Save profile</button>
+        <button class="secondary small-btn" type="button" onclick="acceptCommunityStandards()">Accept Community Standards</button>
+        <p class="muted" id="standardsStatus"></p>
+      </div>
       <div class="feature">
         <h2 class="gold">Your CHOLPODCAST Community</h2>
         <p class="muted">Your home for conversations, ideas, leadership and inspiration.</p>
@@ -235,10 +244,10 @@ footer {
       </div>
     </section>
 
-    <section id="creatorStudio" class="app-section admin-only">
+    <section id="creatorStudio" class="app-section creator-only">
       <div class="panel">
         <h2 class="gold">Creator Studio</h2>
-        <p class="muted">Upload and publish podcast episodes. This area is restricted to the CHOLPODCAST Admin.</p>
+        <p class="muted">Upload and publish your own podcast episodes when your creator eligibility checks are complete. Admins retain full platform control.</p>
         <label class="field-label" for="episodeTitle">Episode title</label>
         <input id="episodeTitle" type="text" maxlength="180" placeholder="Enter episode title">
         <label class="field-label" for="episodeDescription">Episode description</label>
@@ -296,6 +305,10 @@ footer {
         <p class="muted">CHOLPODCAST is intended for members aged 16 and older, subject to applicable local laws and additional age or consent requirements. Age checks and guardian-related processes must be privacy-preserving and legally reviewed before introduction. Never send identity documents through public posts or comments.</p>
         <h3 style="margin-top:18px">Copyright</h3>
         <p class="muted">Only share material you own or have permission to use. Content reported for copyright infringement may be reviewed and restricted where appropriate.</p>
+        <h3 style="margin-top:18px">Appeal a moderation decision</h3>
+        <textarea id="appealText" maxlength="4000" placeholder="Explain why you believe a moderation decision should be reviewed."></textarea>
+        <button class="secondary small-btn" type="button" onclick="submitAppeal()">Submit appeal</button>
+        <p class="muted" id="appealMessage"></p>
         <p class="muted" style="margin-top:18px">These are in-platform community rules. A formal Privacy Notice, Terms of Use, age policy and appeals procedure still require legal review before broad public rollout.</p>
       </div>
     </section>
@@ -321,6 +334,8 @@ const authMessage = document.getElementById("authMessage");
 const postMessage = document.getElementById("postMessage");
 
 let currentUser = null;
+let creatorEligible = false;
+let currentProfile = null;
 
 function showAuthMessage(text) {
   authMessage.textContent = text;
@@ -454,8 +469,8 @@ function toggleMainMenu() {
 }
 
 function showSection(sectionId, button) {
-  if ((sectionId === "creatorStudio" || sectionId === "moderationSection") && !isAdmin()) {
-    alert("Administrator access is required.");
+  if ((sectionId === "creatorStudio" && !creatorEligible) || (sectionId === "moderationSection" && !isAdmin())) {
+    alert(sectionId === "moderationSection" ? "Administrator access is required." : "Complete the creator eligibility checks first.");
     return;
   }
   document.querySelectorAll("#dashboard .app-section").forEach(section => {
@@ -473,17 +488,26 @@ function showSection(sectionId, button) {
   if (sectionId === "moderationSection") loadReports();
 }
 
-function setRoleInterface() {
+async function setRoleInterface() {
   const admin = isAdmin();
-  document.querySelectorAll(".admin-only").forEach(el => {
-    el.style.display = admin ? "" : "none";
-  });
-  document.getElementById("accountRole").textContent = admin
-    ? "Role: Admin — full creator access"
-    : "Role: Listener — community and published episodes";
-  if (!admin && (document.getElementById("creatorStudio").classList.contains("active") || document.getElementById("moderationSection").classList.contains("active"))) {
-    showSection("creatorDashboard", document.querySelector('[data-section="creatorDashboard"]'));
-  }
+  const { data: profile } = await supabaseClient.from("profiles")
+    .select("id,display_name,community_standards_accepted_at,suspended_until,creator_restricted_until,warning_count")
+    .eq("id", currentUser.id).maybeSingle();
+  currentProfile = profile || null;
+  const verified = !!(currentUser.email_confirmed_at || currentUser.confirmed_at || currentUser.user_metadata?.email_verified);
+  const suspended = !!(profile?.suspended_until && new Date(profile.suspended_until) > new Date());
+  const restricted = !!(profile?.creator_restricted_until && new Date(profile.creator_restricted_until) > new Date());
+  creatorEligible = admin || (verified && !!profile?.display_name?.trim() && !!profile?.community_standards_accepted_at && !suspended && !restricted);
+  document.querySelectorAll(".admin-only").forEach(el => el.style.display = admin ? "" : "none");
+  document.querySelectorAll(".creator-only").forEach(el => el.style.display = creatorEligible ? "" : "none");
+  document.getElementById("accountRole").textContent = admin ? "Role: Administrator — full platform control" : creatorEligible ? "Role: Creator — manage your own episodes" : "Role: Member — community access";
+  const nameInput = document.getElementById("profileDisplayName");
+  if (nameInput && profile?.display_name) nameInput.value = profile.display_name;
+  const message = document.getElementById("creatorEligibilityMessage");
+  if (message) message.textContent = creatorEligible ? "Creator access is active. You can publish your own podcast episodes." : "Creator checks: verified email, completed display name, accepted Community Standards, and no active suspension or creator restriction. Community posting remains available.";
+  const status = document.getElementById("standardsStatus");
+  if (status) status.textContent = profile?.community_standards_accepted_at ? "Community Standards accepted." : "Community Standards acceptance is required for creator access.";
+  if (!admin && document.getElementById("moderationSection").classList.contains("active")) showSection("creatorDashboard", document.querySelector('[data-section="creatorDashboard"]'));
 }
 
 async function loadEpisodes() {
@@ -553,7 +577,7 @@ async function shareEpisode(episodeId, title) {
 }
 
 async function uploadEpisode() {
-  if (!isAdmin()) return alert("Admin access is required.");
+  if (!creatorEligible) return alert("Creator access requires verified email, a completed profile, accepted Community Standards and no active restriction.");
   const title = document.getElementById("episodeTitle").value.trim();
   const description = document.getElementById("episodeDescription").value.trim();
   const file = document.getElementById("episodeMedia").files[0];
@@ -600,7 +624,7 @@ function updateInterface(session) {
   if (currentUser) {
     document.getElementById("userEmail").textContent =
       "Signed in as " + currentUser.email;
-    setRoleInterface();
+    await setRoleInterface();
     showSection("creatorDashboard", document.querySelector('[data-section="creatorDashboard"]'));
     loadFeed();
     loadEpisodes();
@@ -676,7 +700,7 @@ async function showCommunityComments(postId) {
   if (area.dataset.loaded === "true") { area.innerHTML = ""; area.dataset.loaded = "false"; return; }
   area.innerHTML = '<p class="muted">Loading comments...</p>';
   const { data, error } = await supabaseClient.from("community_comments")
-    .select("id,author_id,body,created_at").eq("post_id",postId)
+    .select("id,author_id,body,created_at").eq("moderation_status","visible").eq("post_id",postId)
     .order("created_at",{ascending:true}).limit(100);
   if (error) { area.innerHTML = '<p class="message">' + escapeHTML(error.message) + '</p>'; return; }
   const commenterIds = [...new Set((data || []).map(c => c.author_id))];
@@ -818,7 +842,7 @@ async function loadFeed() {
   feed.innerHTML = '<p class="empty">Loading posts...</p>';
   try {
     const { data: posts, error } = await supabaseClient.from("community_posts")
-      .select("id,author_id,body,created_at").order("created_at",{ascending:false}).limit(50);
+      .select("id,author_id,body,created_at").eq("moderation_status","visible").order("created_at",{ascending:false}).limit(50);
     if (error) { feed.innerHTML = '<p class="empty">Unable to load posts: ' + escapeHTML(error.message) + '</p>'; return; }
     if (!posts || !posts.length) { feed.innerHTML = '<p class="empty">No community posts yet. Be the first to share something!</p>'; return; }
     const postIds = posts.map(p => p.id);
@@ -863,6 +887,57 @@ async function loadFeed() {
   }
 }
 
+
+async function saveMemberProfile() {
+  if (!currentUser) return;
+  const display_name = document.getElementById("profileDisplayName").value.trim();
+  if (display_name.length < 2) return alert("Enter a display name with at least 2 characters.");
+  const { error } = await supabaseClient.from("profiles").upsert({id:currentUser.id,display_name,updated_at:new Date().toISOString()});
+  if (error) return alert("Profile could not be saved: " + error.message);
+  await setRoleInterface();
+  alert("Profile saved. Accept the Community Standards to complete creator eligibility.");
+}
+async function acceptCommunityStandards() {
+  if (!currentUser) return;
+  const display_name = document.getElementById("profileDisplayName").value.trim();
+  if (display_name.length < 2) return alert("Please enter and save a display name first.");
+  const { error } = await supabaseClient.from("profiles").upsert({id:currentUser.id,display_name,community_standards_accepted_at:new Date().toISOString(),updated_at:new Date().toISOString()});
+  if (error) return alert("Acceptance could not be saved: " + error.message);
+  await setRoleInterface();
+  alert("Community Standards acceptance saved. Creator access is enabled if your email is verified and your account has no active restrictions.");
+}
+async function submitAppeal() {
+  if (!currentUser) return;
+  const appeal_text = document.getElementById("appealText").value.trim();
+  if (appeal_text.length < 10) return alert("Please explain your appeal in at least 10 characters.");
+  const { error } = await supabaseClient.from("community_appeals").insert({user_id:currentUser.id,appeal_text});
+  if (error) return alert("Appeal could not be submitted: " + error.message);
+  document.getElementById("appealText").value = "";
+  document.getElementById("appealMessage").textContent = "Your appeal has been submitted for administrator review.";
+}
+async function moderateReportedContent(reportId, action) {
+  if (!isAdmin()) return alert("Administrator access is required.");
+  const { data: report, error } = await supabaseClient.from("community_reports").select("target_type,target_id").eq("id",reportId).maybeSingle();
+  if (error || !report) return alert("Could not load the report.");
+  let authorId = null;
+  const table = report.target_type === "post" ? "community_posts" : report.target_type === "comment" ? "community_comments" : null;
+  if (!table) return alert("This report type requires manual review outside the current tools.");
+  const { data: item } = await supabaseClient.from(table).select("author_id").eq("id",report.target_id).maybeSingle();
+  authorId = item?.author_id;
+  if (action === "remove") {
+    const { error: e } = await supabaseClient.from(table).update({moderation_status:"removed",moderation_note:"Removed after administrator review.",moderated_at:new Date().toISOString(),moderated_by:currentUser.id}).eq("id",report.target_id);
+    if (e) return alert("Could not remove content: " + e.message);
+  } else if (action === "warn" || action === "suspend") {
+    if (!authorId) return alert("The reported content author could not be identified.");
+    const { data: p } = await supabaseClient.from("profiles").select("warning_count").eq("id",authorId).maybeSingle();
+    const changes = {id:authorId,warning_count:(p?.warning_count || 0)+1,updated_at:new Date().toISOString()};
+    if (action === "suspend") { changes.suspended_until = new Date(Date.now()+90*24*60*60*1000).toISOString(); changes.suspension_reason = "Repeated confirmed community-standard violations."; }
+    const { error: e } = await supabaseClient.from("profiles").upsert(changes);
+    if (e) return alert("Could not apply account action: " + e.message);
+  }
+  await updateReportStatus(reportId,"actioned");
+  alert(action === "remove" ? "Content hidden from the community." : action === "warn" ? "Warning recorded. Send the member a notice through an approved communication channel." : "Member suspended for 90 days.");
+}
 // RESTORE EXISTING SESSION
 async function initializeApp() {
   const { data, error } = await supabaseClient.auth.getSession();
