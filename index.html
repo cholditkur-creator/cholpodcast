@@ -210,6 +210,7 @@ footer {
       <button data-section="communitySection" onclick="showSection('communitySection',this)">Community Feed</button>
       <button data-section="episodesSection" onclick="showSection('episodesSection',this)">Podcast Episodes</button>
       <button class="admin-only" data-section="creatorStudio" onclick="showSection('creatorStudio',this)">Creator Studio</button>
+      <button class="admin-only" data-section="moderationSection" onclick="showSection('moderationSection',this)">Moderation Reports</button>
       <button data-section="policySection" onclick="showSection('policySection',this)">Policy &amp; Privacy</button>
       <button type="button" onclick="signOut()">Logout</button>
     </nav>
@@ -266,6 +267,15 @@ footer {
       </div>
       <h2 class="section-heading">Community Feed</h2>
       <div id="feed"><p class="empty">Loading community posts...</p></div>
+    </section>
+
+    <section id="moderationSection" class="app-section admin-only">
+      <div class="panel">
+        <h2 class="gold">Moderation Reports</h2>
+        <p class="muted">Private reports submitted by community members. Review context before taking action. Marking a report as actioned records the review outcome; it does not itself remove content or suspend an account.</p>
+        <button class="secondary small-btn" type="button" onclick="loadReports()">Refresh Reports</button>
+        <div id="moderationReportsList"><p class="empty">Open this section to load reports.</p></div>
+      </div>
     </section>
 
     <section id="policySection" class="app-section">
@@ -444,8 +454,8 @@ function toggleMainMenu() {
 }
 
 function showSection(sectionId, button) {
-  if (sectionId === "creatorStudio" && !isAdmin()) {
-    alert("This area is restricted to authorized creators and administrators.");
+  if ((sectionId === "creatorStudio" || sectionId === "moderationSection") && !isAdmin()) {
+    alert("Administrator access is required.");
     return;
   }
   document.querySelectorAll("#dashboard .app-section").forEach(section => {
@@ -460,6 +470,7 @@ function showSection(sectionId, button) {
   toggle.setAttribute("aria-expanded", "false");
   if (sectionId === "episodesSection") loadEpisodes();
   if (sectionId === "communitySection") loadFeed();
+  if (sectionId === "moderationSection") loadReports();
 }
 
 function setRoleInterface() {
@@ -470,7 +481,7 @@ function setRoleInterface() {
   document.getElementById("accountRole").textContent = admin
     ? "Role: Admin — full creator access"
     : "Role: Listener — community and published episodes";
-  if (!admin && document.getElementById("creatorStudio").classList.contains("active")) {
+  if (!admin && (document.getElementById("creatorStudio").classList.contains("active") || document.getElementById("moderationSection").classList.contains("active"))) {
     showSection("creatorDashboard", document.querySelector('[data-section="creatorDashboard"]'));
   }
 }
@@ -684,13 +695,74 @@ async function showCommunityComments(postId) {
     return '<div class="post-meta" style="padding:9px 0;border-bottom:1px solid var(--border)">' +
       '<strong class="gold">' + avatar + escapeHTML(name) + '</strong>' +
       '<span class="muted"> · ' + escapeHTML(new Date(c.created_at).toLocaleString()) + '</span>' +
-      '<p class="post-body">' + escapeHTML(c.body) + '</p></div>';
+      '<p class="post-body">' + escapeHTML(c.body) + '</p>' +
+      '<button class="secondary small-btn" onclick="reportCommunityContent(&quot;comment&quot;,&quot;' + c.id + '&quot;)">Report Comment</button></div>';
   }).join("");
   area.innerHTML = (commentsHTML || '<p class="muted">No comments yet. Start the conversation.</p>') +
     '<textarea id="comment-input-' + postId + '" placeholder="Write a comment..." maxlength="2000"></textarea>' +
     '<button class="small-btn" onclick="submitCommunityComment(\'' + postId + '\')">Send Comment</button>';
   area.dataset.loaded = "true";
 }
+async function loadReports() {
+  if (!isAdmin()) return alert("Administrator access is required.");
+  const list = document.getElementById("moderationReportsList");
+  list.innerHTML = '<p class="empty">Loading reports...</p>';
+  const { data, error } = await supabaseClient.from("community_reports")
+    .select("id,target_type,target_id,category,details,status,created_at")
+    .order("created_at", {ascending:false}).limit(100);
+  if (error) {
+    list.innerHTML = '<p class="message">Unable to load reports: ' + escapeHTML(error.message) + '</p>';
+    return;
+  }
+  if (!data || !data.length) {
+    list.innerHTML = '<p class="empty">No reports have been submitted.</p>';
+    return;
+  }
+  const labels = {
+    nudity_or_sexual_content:"Nudity or sexual content",
+    harassment_or_bullying:"Harassment or bullying",
+    hate_or_discrimination:"Hate or discrimination",
+    threats_or_violence:"Threats or violence",
+    scam_or_spam:"Scam or spam",
+    privacy_or_nonconsensual_sharing:"Privacy or non-consensual sharing",
+    child_safety:"Child safety",
+    copyright:"Copyright",
+    other:"Other"
+  };
+  list.innerHTML = data.map(report => {
+    const date = new Date(report.created_at).toLocaleString();
+    const details = report.details ? escapeHTML(report.details) : "No additional details supplied.";
+    const status = escapeHTML(report.status);
+    const target = escapeHTML(report.target_type) + " · " + escapeHTML(report.target_id);
+    return '<article class="post">' +
+      '<h3 class="gold">' + escapeHTML(labels[report.category] || report.category) + '</h3>' +
+      '<p class="post-meta">' + date + ' · Status: <strong>' + status + '</strong></p>' +
+      '<p class="muted">Reported ' + target + '</p>' +
+      '<p class="post-body">' + details + '</p>' +
+      '<div class="episode-actions">' +
+      '<button class="secondary small-btn" onclick="updateReportStatus(&quot;' + report.id + '&quot;,&quot;under_review&quot;)">Under review</button>' +
+      '<button class="secondary small-btn" onclick="updateReportStatus(&quot;' + report.id + '&quot;,&quot;actioned&quot;)">Mark actioned</button>' +
+      '<button class="secondary small-btn" onclick="updateReportStatus(&quot;' + report.id + '&quot;,&quot;dismissed&quot;)">Dismiss</button>' +
+      '</div></article>';
+  }).join("");
+}
+
+async function updateReportStatus(reportId, status) {
+  if (!isAdmin()) return alert("Administrator access is required.");
+  const allowed = ["under_review","actioned","dismissed"];
+  if (!allowed.includes(status)) return;
+  const note = prompt("Optional internal review note (maximum 2,000 characters):") || "";
+  const { data, error } = await supabaseClient.from("community_reports").update({
+    status:status,
+    reviewed_by:currentUser.id,
+    reviewed_at:new Date().toISOString(),
+    resolution_note:note.trim().slice(0,2000) || null
+  }).eq("id",reportId).select("id").maybeSingle();
+  if (error) return alert("Unable to update report: " + error.message);
+  if (!data) return alert("The report was not updated. Check administrator permissions and refresh.");
+  await loadReports();
+}
+
 async function reportCommunityContent(targetType, targetId) {
   if (!currentUser) return alert("Please sign in to report content.");
   const choices = ["nudity_or_sexual_content","harassment_or_bullying","hate_or_discrimination","threats_or_violence","scam_or_spam","privacy_or_nonconsensual_sharing","child_safety","copyright","other"];
