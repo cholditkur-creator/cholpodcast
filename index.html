@@ -105,11 +105,11 @@ button:disabled { opacity: .55; cursor: not-allowed; }
 .menu-bar { display:flex; align-items:center; justify-content:space-between; gap:12px; margin:18px 0 24px; }
 .menu-toggle { display:inline-flex; align-items:center; gap:9px; min-height:46px; }
 .menu-toggle .menu-symbol { font-size:20px; line-height:1; }
-.main-menu { display:none; flex-direction:column; align-items:stretch; gap:7px; margin:0 0 24px; padding:12px; background:var(--panel); border:1px solid var(--border); border-radius:14px; }
+.main-menu { display:none; flex-direction:column; align-items:stretch; gap:7px; margin:0 0 24px; padding:14px; background:#050505; border:1px solid var(--gold); border-radius:14px; box-shadow:0 10px 28px rgba(0,0,0,.35); }
 .main-menu.open { display:flex; }
-.main-menu button { width:100%; text-align:left; background:transparent; color:var(--text); border:1px solid transparent; }
-.main-menu button:hover, .main-menu button:focus-visible { border-color:var(--gold); }
-.main-menu button.active { background:#fff; color:#151515; }
+.main-menu button { width:100%; text-align:left; background:#0b0b0b; color:var(--gold); border:1px solid #292318; border-radius:9px; }
+.main-menu button:hover, .main-menu button:focus-visible { border-color:var(--gold); background:#19150c; color:#ffd477; }
+.main-menu button.active { background:var(--gold); color:#080808; border-color:var(--gold); }
 @media(min-width:760px) {
   .menu-bar { justify-content:flex-start; }
   .main-menu { max-width:340px; }
