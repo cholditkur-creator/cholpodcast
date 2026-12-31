@@ -4,7 +4,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta name="theme-color" content="#10131b">
+<meta name="theme-color" content="#ffffff">
 <meta name="description" content="CHOLPODCAST — Your voice. Your vision. Discover conversations, ideas, leadership and inspiration.">
 <title>CHOLPODCAST | Your Voice. Your Vision.</title>
 
@@ -158,6 +158,40 @@ footer {
   main { padding-left: 13px; padding-right: 13px; }
   .panel, .feature, .post { padding: 18px; }
 }
+
+/* CHOLPODCAST white-and-gold visual theme */
+:root {
+  --bg: #ffffff;
+  --panel: #ffffff;
+  --gold: #b8860b;
+  --text: #202124;
+  --muted: #5f6368;
+  --border: #e5e0d5;
+}
+body { background: #ffffff; color: #202124; }
+header { background: rgba(255,255,255,.98); border-bottom: 1px solid #e5e0d5; }
+.panel, .feature, .post, .episode-card {
+  background: #ffffff; color: #202124; border-color: #e5e0d5;
+  box-shadow: 0 4px 18px rgba(30,30,30,.045);
+}
+input, textarea { background: #ffffff; color: #202124; border-color: #d8d3c8; }
+input::placeholder, textarea::placeholder { color: #777777; }
+.main-menu {
+  background: #ffffff !important; border: 1px solid #b8860b;
+  box-shadow: 0 8px 24px rgba(30,30,30,.10);
+}
+.main-menu button {
+  background: #ffffff !important; color: #9a6b00 !important;
+  border: 1px solid #e5d7b2;
+}
+.main-menu button:hover, .main-menu button:focus-visible {
+  background: #fff8e8 !important; color: #805900 !important; border-color: #b8860b;
+}
+.main-menu button.active {
+  background: #b8860b !important; color: #ffffff !important; border-color: #b8860b;
+}
+footer { color: #666666; border-top: 1px solid #e5e0d5; }
+
 </style>
 </head>
 
