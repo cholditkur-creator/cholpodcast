@@ -503,8 +503,8 @@ async function setRoleInterface() {
   const suspended = !!(profile?.suspended_until && new Date(profile.suspended_until) > new Date());
   const restricted = !!(profile?.creator_restricted_until && new Date(profile.creator_restricted_until) > new Date());
   creatorEligible = admin || (verified && !!profile?.display_name?.trim() && !!profile?.community_standards_accepted_at && !suspended && !restricted);
-  document.querySelectorAll(".admin-only").forEach(el => el.style.display = admin ? "" : "none");
-  document.querySelectorAll(".creator-only").forEach(el => el.style.display = creatorEligible ? "" : "none");
+  document.querySelectorAll(".admin-only").forEach(el => el.style.display = admin ? "block" : "none");
+  document.querySelectorAll(".creator-only").forEach(el => el.style.display = creatorEligible ? "block" : "none");
   document.getElementById("accountRole").textContent = admin ? "Role: Administrator — full platform control" : creatorEligible ? "Role: Creator — manage your own episodes" : "Role: Member — community access";
   const nameInput = document.getElementById("profileDisplayName");
   if (nameInput && profile?.display_name) nameInput.value = profile.display_name;
