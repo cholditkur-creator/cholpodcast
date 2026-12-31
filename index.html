@@ -623,6 +623,22 @@ async function loadEpisodes() {
     list.innerHTML = '<p class="empty">No published episodes yet. Please check back soon.</p>';
     return;
   }
+  const episodeIds = data.map(episode => episode.id);
+  const [{ data: likes, error: likesError }, { data: comments, error: commentsError }] = await Promise.all([
+    supabaseClient.from("episode_likes").select("episode_id,user_id").in("episode_id", episodeIds),
+    supabaseClient.from("episode_comments").select("episode_id").in("episode_id", episodeIds)
+  ]);
+  if (likesError || commentsError) {
+    list.innerHTML = '<p class="message">Episodes loaded, but interaction counts could not be retrieved. Please refresh.</p>';
+  }
+  const likeCounts = {};
+  const commentCounts = {};
+  const likedByMe = new Set();
+  (likes || []).forEach(row => {
+    likeCounts[row.episode_id] = (likeCounts[row.episode_id] || 0) + 1;
+    if (currentUser && row.user_id === currentUser.id) likedByMe.add(row.episode_id);
+  });
+  (comments || []).forEach(row => { commentCounts[row.episode_id] = (commentCounts[row.episode_id] || 0) + 1; });
   const cards = await Promise.all(data.map(async episode => {
     const { data: signed, error: signedError } = await supabaseClient.storage
       .from("podcast-media").createSignedUrl(episode.media_path, 3600);
@@ -634,32 +650,77 @@ async function loadEpisodes() {
     const media = episode.media_type === "video"
       ? '<video controls preload="metadata" src="' + escapeHTML(mediaUrl) + '"></video>'
       : '<audio controls preload="metadata" src="' + escapeHTML(mediaUrl) + '"></audio>';
+    const titleForShare = escapeHTML(episode.title).replace(/'/g,"&#039;");
     return '<article class="episode-card" id="episode-' + episode.id + '"><h3 class="gold">' + escapeHTML(episode.title) +
       '</h3><p class="muted">' + escapeHTML(episode.description || "") + '</p>' + media +
-      '<div class="episode-actions"><button class="secondary" onclick="likeEpisode(\'' + episode.id + '\')">Like</button>' +
-      '<button class="secondary" onclick="commentOnEpisode(\'' + episode.id + '\')">Comment</button>' +
-      '<button class="secondary" onclick="shareEpisode(\'' + episode.id + '\',\'' + escapeHTML(episode.title).replace(/'/g,"&#039;") + '\')">Share</button></div>' +
-      '<div id="episodeComments-' + episode.id + '"></div></article>';
+      '<div class="episode-actions">' +
+      '<button class="secondary small-btn" type="button" onclick="toggleEpisodeLike(\'' + episode.id + '\')">' +
+      (likedByMe.has(episode.id) ? '♥ Liked' : '♡ Like') + ' · ' + (likeCounts[episode.id] || 0) + '</button>' +
+      '<button class="secondary small-btn" type="button" onclick="showEpisodeComments(\'' + episode.id + '\')">Comment · ' + (commentCounts[episode.id] || 0) + '</button>' +
+      '<button class="secondary small-btn" type="button" onclick="shareEpisode(\'' + episode.id + '\',\'' + titleForShare + '\')">Share</button>' +
+      '</div><div id="episodeComments-' + episode.id + '"></div></article>';
   }));
   list.innerHTML = cards.join("");
 }
 
-async function likeEpisode(episodeId) {
+async function toggleEpisodeLike(episodeId) {
   if (!currentUser) return alert("Please sign in to like an episode.");
-  const { error } = await supabaseClient.from("episode_likes").insert({episode_id:episodeId,user_id:currentUser.id});
-  if (error && !String(error.code).startsWith("23505")) alert(error.message);
-  else alert("Thanks for supporting this episode!");
+  const { data: existing, error: readError } = await supabaseClient.from("episode_likes")
+    .select("episode_id").eq("episode_id", episodeId).eq("user_id", currentUser.id).maybeSingle();
+  if (readError) return alert("Unable to check your like: " + readError.message);
+  if (existing) {
+    const { error } = await supabaseClient.from("episode_likes")
+      .delete().eq("episode_id", episodeId).eq("user_id", currentUser.id);
+    if (error) return alert("Unable to remove your like: " + error.message);
+  } else {
+    const { error } = await supabaseClient.from("episode_likes")
+      .insert({episode_id:episodeId,user_id:currentUser.id});
+    if (error) return alert("Unable to like this episode: " + error.message);
+  }
+  await loadEpisodes();
 }
 
-async function commentOnEpisode(episodeId) {
+async function showEpisodeComments(episodeId) {
+  const area = document.getElementById("episodeComments-" + episodeId);
+  if (!area) return;
+  area.innerHTML = '<p class="muted">Loading comments...</p>';
+  const { data: comments, error } = await supabaseClient.from("episode_comments")
+    .select("id,author_id,body,created_at").eq("episode_id", episodeId)
+    .order("created_at", {ascending:true}).limit(100);
+  if (error) { area.innerHTML = '<p class="message">Unable to load comments: ' + escapeHTML(error.message) + '</p>'; return; }
+  const authorIds = [...new Set((comments || []).map(comment => comment.author_id))];
+  let profiles = [];
+  if (authorIds.length) {
+    const result = await supabaseClient.from("profiles").select("id,display_name").in("id", authorIds);
+    if (!result.error) profiles = result.data || [];
+  }
+  const profileMap = {};
+  profiles.forEach(profile => { profileMap[profile.id] = profile.display_name || "Community Member"; });
+  const commentMarkup = (comments || []).length
+    ? comments.map(comment => '<div class="post" style="margin:10px 0;padding:12px"><strong class="gold">' +
+      escapeHTML(profileMap[comment.author_id] || "Community Member") + '</strong><p class="post-meta">' +
+      escapeHTML(new Date(comment.created_at).toLocaleString()) + '</p><p class="post-body">' +
+      escapeHTML(comment.body) + '</p></div>').join("")
+    : '<p class="muted">No comments yet. Start the conversation.</p>';
+  area.innerHTML = commentMarkup +
+    (currentUser ? '<label class="field-label" for="episode-comment-input-' + episodeId + '">Add a comment</label>' +
+      '<textarea id="episode-comment-input-' + episodeId + '" maxlength="2000" placeholder="Write a respectful comment..."></textarea>' +
+      '<button class="secondary small-btn" type="button" onclick="submitEpisodeComment(\'' + episodeId + '\')">Post comment</button>' :
+      '<p class="muted">Sign in to join the conversation.</p>');
+}
+
+async function submitEpisodeComment(episodeId) {
   if (!currentUser) return alert("Please sign in to comment.");
-  const body = prompt("Write your comment:");
-  if (!body || !body.trim()) return;
+  const input = document.getElementById("episode-comment-input-" + episodeId);
+  const body = input ? input.value.trim() : "";
+  if (body.length < 1) return alert("Write a comment first.");
+  if (body.length > 2000) return alert("Comments must be 2,000 characters or fewer.");
   const { error } = await supabaseClient.from("episode_comments").insert({
-    episode_id:episodeId, author_id:currentUser.id, body:body.trim()
+    episode_id:episodeId, author_id:currentUser.id, body
   });
-  if (error) alert(error.message);
-  else alert("Your comment has been added.");
+  if (error) return alert("Your comment could not be posted: " + error.message);
+  await loadEpisodes();
+  await showEpisodeComments(episodeId);
 }
 
 async function shareEpisode(episodeId, title) {
