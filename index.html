@@ -685,10 +685,11 @@ async function showEpisodeComments(episodeId) {
   if (!area) return;
   area.innerHTML = '<p class="muted">Loading comments...</p>';
   const { data: comments, error } = await supabaseClient.from("episode_comments")
-    .select("id,author_id,body,created_at").eq("episode_id", episodeId)
+    .select("id,author_id,body,created_at,moderation_status").eq("episode_id", episodeId)
     .order("created_at", {ascending:true}).limit(100);
   if (error) { area.innerHTML = '<p class="message">Unable to load comments: ' + escapeHTML(error.message) + '</p>'; return; }
-  const authorIds = [...new Set((comments || []).map(comment => comment.author_id))];
+  const visibleComments = (comments || []).filter(comment => comment.moderation_status !== "removed" || isAdmin());
+  const authorIds = [...new Set(visibleComments.map(comment => comment.author_id))];
   let profiles = [];
   if (authorIds.length) {
     const result = await supabaseClient.from("profiles").select("id,display_name").in("id", authorIds);
@@ -696,11 +697,14 @@ async function showEpisodeComments(episodeId) {
   }
   const profileMap = {};
   profiles.forEach(profile => { profileMap[profile.id] = profile.display_name || "Community Member"; });
-  const commentMarkup = (comments || []).length
-    ? comments.map(comment => '<div class="post" style="margin:10px 0;padding:12px"><strong class="gold">' +
+  const commentMarkup = visibleComments.length
+    ? visibleComments.map(comment => '<div class="post" style="margin:10px 0;padding:12px"><strong class="gold">' +
       escapeHTML(profileMap[comment.author_id] || "Community Member") + '</strong><p class="post-meta">' +
-      escapeHTML(new Date(comment.created_at).toLocaleString()) + '</p><p class="post-body">' +
-      escapeHTML(comment.body) + '</p></div>').join("")
+      escapeHTML(new Date(comment.created_at).toLocaleString()) +
+      (comment.moderation_status === "removed" ? ' · <strong>Removed — admin view</strong>' : '') +
+      '</p><p class="post-body">' + escapeHTML(comment.body) + '</p>' +
+      (comment.moderation_status === "removed" ? '' : '<button class="secondary small-btn" type="button" onclick="reportCommunityContent(&quot;episode_comment&quot;,&quot;' + comment.id + '&quot;)">Report comment</button>') +
+      '</div>').join("")
     : '<p class="muted">No comments yet. Start the conversation.</p>';
   area.innerHTML = commentMarkup +
     (currentUser ? '<label class="field-label" for="episode-comment-input-' + episodeId + '">Add a comment</label>' +
@@ -1109,7 +1113,9 @@ async function moderateReportedContent(reportId, action) {
   const { data: report, error } = await supabaseClient.from("community_reports").select("target_type,target_id").eq("id",reportId).maybeSingle();
   if (error || !report) return alert("Could not load the report.");
   let authorId = null;
-  const table = report.target_type === "post" ? "community_posts" : report.target_type === "comment" ? "community_comments" : null;
+  const table = report.target_type === "post" ? "community_posts" :
+    report.target_type === "comment" ? "community_comments" :
+    report.target_type === "episode_comment" ? "episode_comments" : null;
   if (!table) return alert("This report type requires manual review outside the current tools.");
   const { data: item } = await supabaseClient.from(table).select("author_id").eq("id",report.target_id).maybeSingle();
   authorId = item?.author_id;
