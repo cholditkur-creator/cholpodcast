@@ -210,6 +210,7 @@ footer {
       <button class="active" data-section="creatorDashboard" onclick="showSection('creatorDashboard',this)">Your Podcast Community</button>
       <button data-section="episodesSection" onclick="showSection('episodesSection',this)">Start Listening</button>
       <button data-section="communitySection" onclick="showSection('communitySection',this)">Community Feed</button>
+      <button data-section="notificationsSection" onclick="showSection('notificationsSection',this)">Notifications <span id="notificationCount" style="display:none;margin-left:8px;padding:2px 8px;border-radius:12px;background:var(--gold);color:#151515;font-size:12px">0</span></button>
       <button data-section="profileAccess" onclick="showSection('profileAccess',this)">Member Profile &amp; Creator Access</button>
       <button class="creator-only" data-section="creatorStudio" onclick="showSection('creatorStudio',this)">Creator Studio</button>
       <button class="admin-only" data-section="adminEpisodesSection" onclick="showSection('adminEpisodesSection',this)">Manage Episodes</button>
@@ -287,6 +288,15 @@ footer {
         <button class="secondary small-btn" type="button" onclick="loadFeed()">Refresh Feed</button>
       </div>
       <div id="feed"><p class="empty">Loading community posts...</p></div>
+    </section>
+
+    <section id="notificationsSection" class="app-section">
+      <div class="panel">
+        <h2 class="gold">Your Notifications</h2>
+        <p class="muted">See updates when members like or comment on your posts, or follow you.</p>
+        <button class="secondary small-btn" type="button" onclick="loadNotifications()">Refresh Notifications</button>
+        <div id="notificationsList"><p class="empty">Open this section to load notifications.</p></div>
+      </div>
     </section>
 
     <section id="moderationSection" class="app-section admin-only">
@@ -499,6 +509,7 @@ function showSection(sectionId, button) {
   toggle.setAttribute("aria-expanded", "false");
   if (sectionId === "episodesSection") loadEpisodes();
   if (sectionId === "communitySection") loadFeed();
+  if (sectionId === "notificationsSection") loadNotifications();
   if (sectionId === "adminEpisodesSection") loadAdminEpisodes();
   if (sectionId === "moderationSection") { loadReports(); loadAppeals(); }
   if (sectionId === "policySection") loadMyAppeals();
@@ -526,6 +537,7 @@ async function setRoleInterface() {
   if (nameInput && profile?.display_name) nameInput.value = profile.display_name;
   const message = document.getElementById("creatorEligibilityMessage");
   if (message) message.textContent = creatorEligible ? "Creator access is active. You can publish your own podcast episodes." : "Creator checks: verified email, completed display name, accepted Community Standards, and no active suspension or creator restriction. Community posting remains available.";
+  await refreshNotificationCount();
   const status = document.getElementById("standardsStatus");
   if (status) status.textContent = profile?.community_standards_accepted_at ? "Community Standards accepted." : "Community Standards acceptance is required for creator access.";
   if (!admin && document.getElementById("moderationSection").classList.contains("active")) showSection("creatorDashboard", document.querySelector('[data-section="creatorDashboard"]'));
