@@ -131,6 +131,14 @@ header { position:sticky; }
   gap: 12px;
   margin: 20px 0;
 }
+.profile-picture-row { display:flex; align-items:center; gap:20px; flex-wrap:wrap; margin-top:18px; }
+.profile-avatar-wrap { width:116px; height:116px; flex:0 0 116px; border-radius:50%; overflow:hidden; border:2px solid var(--gold); display:grid; place-items:center; background:#fff8e8; }
+.profile-avatar-wrap img { width:100%; height:100%; object-fit:cover; }
+.profile-avatar-fallback { color:var(--gold); font-size:48px; font-weight:400; line-height:1; }
+.profile-picture-controls { flex:1 1 220px; min-width:0; }
+.profile-picture-controls input[type="file"] { margin:8px 0 12px; }
+#profilePictureMessage { min-height:22px; }
+
 .gold { color: var(--gold); }
 .post { overflow-wrap: anywhere; }
 .post-meta {
@@ -248,13 +256,24 @@ footer { color: #666666; border-top: 1px solid #e5e0d5; }
   <!-- PROTECTED DASHBOARD -->
   <section id="dashboard">
     <section id="creatorDashboard" class="app-section active">
-      <div class="dashboard-top">
-        <div>
-          <h2 id="dashboardWelcome">Welcome to your dashboard.</h2>
-          <p id="userDisplayName" class="gold"></p>
-          <p id="accountRole" class="muted"></p>
+      <div class="panel profile-picture-panel">
+        <h2 class="gold">Your Profile Picture</h2>
+        <p class="muted">Upload a photo so members can recognize you across CHOLPODCAST.</p>
+        <div class="profile-picture-row">
+          <div class="profile-avatar-wrap">
+            <img id="profileAvatarPreview" alt="Your profile picture" hidden>
+            <div id="profileAvatarFallback" class="profile-avatar-fallback" aria-hidden="true">+</div>
+          </div>
+          <div class="profile-picture-controls">
+            <label class="field-label" for="profileAvatarFile">Choose a profile picture</label>
+            <input id="profileAvatarFile" type="file" accept="image/jpeg,image/png,image/webp">
+            <button id="uploadProfilePictureBtn" type="button" onclick="uploadProfilePicture()">Upload Profile Picture</button>
+            <p id="profilePictureMessage" class="message" aria-live="polite"></p>
+          </div>
         </div>
-        </div>
+        <p id="userDisplayName" class="gold"></p>
+        <p id="accountRole" class="muted"></p>
+      </div>
       <p class="muted">Your home for conversations, ideas, leadership and inspiration.</p>
     </section>
 
@@ -546,7 +565,7 @@ function showSection(sectionId, button) {
 async function setRoleInterface() {
   const admin = isAdmin();
   const { data: profile } = await supabaseClient.from("profiles")
-    .select("id,display_name,community_standards_accepted_at,suspended_until,creator_restricted_until,warning_count")
+    .select("id,display_name,avatar_url,community_standards_accepted_at,suspended_until,creator_restricted_until,warning_count")
     .eq("id", currentUser.id).maybeSingle();
   currentProfile = profile || null;
   const verified = !!(currentUser.email_confirmed_at || currentUser.confirmed_at || currentUser.user_metadata?.email_verified);
@@ -561,7 +580,19 @@ async function setRoleInterface() {
     el.style.removeProperty("display");
   });
   const displayName = profile?.display_name?.trim() || currentUser.user_metadata?.display_name?.trim() || "";
-  document.getElementById("dashboardWelcome").textContent = displayName ? "Welcome, " + displayName + "." : "Welcome to your dashboard.";
+  const avatar = document.getElementById("profileAvatarPreview");
+  const fallback = document.getElementById("profileAvatarFallback");
+  if (avatar && fallback) {
+    if (profile?.avatar_url) {
+      avatar.src = profile.avatar_url;
+      avatar.hidden = false;
+      fallback.hidden = true;
+    } else {
+      avatar.removeAttribute("src");
+      avatar.hidden = true;
+      fallback.hidden = false;
+    }
+  }
   document.getElementById("userDisplayName").textContent = displayName || "Add your name in Member Profile.";
   document.getElementById("accountRole").textContent = admin ? "Administrator" : creatorEligible ? "Creator" : "Member";
   const nameInput = document.getElementById("profileDisplayName");
@@ -1111,6 +1142,40 @@ async function loadFeed() {
   }
 }
 
+
+async function uploadProfilePicture() {
+  if (!currentUser || !supabaseClient) return alert("Please sign in before uploading a profile picture.");
+  const input = document.getElementById("profileAvatarFile");
+  const message = document.getElementById("profilePictureMessage");
+  const button = document.getElementById("uploadProfilePictureBtn");
+  const file = input?.files?.[0];
+  if (!file) { message.textContent = "Choose an image first."; return; }
+  const allowed = ["image/jpeg","image/png","image/webp"];
+  if (!allowed.includes(file.type)) { message.textContent = "Choose a JPG, PNG, or WebP image."; return; }
+  if (file.size > 5 * 1024 * 1024) { message.textContent = "Image must be 5 MB or smaller."; return; }
+  button.disabled = true;
+  message.textContent = "Uploading your profile picture...";
+  try {
+    const extension = file.type === "image/png" ? "png" : file.type === "image/webp" ? "webp" : "jpg";
+    const path = currentUser.id + "/" + Date.now() + "." + extension;
+    const { error: uploadError } = await supabaseClient.storage.from("profile-avatars")
+      .upload(path, file, { contentType:file.type, cacheControl:"3600", upsert:false });
+    if (uploadError) throw uploadError;
+    const { data: publicData } = supabaseClient.storage.from("profile-avatars").getPublicUrl(path);
+    const avatar_url = publicData?.publicUrl;
+    if (!avatar_url) throw new Error("The uploaded image URL could not be created.");
+    const { error: profileError } = await supabaseClient.from("profiles")
+      .upsert({ id:currentUser.id, avatar_url, updated_at:new Date().toISOString() });
+    if (profileError) throw profileError;
+    await setRoleInterface();
+    message.textContent = "Profile picture uploaded successfully.";
+    input.value = "";
+  } catch (error) {
+    message.textContent = "Upload failed: " + (error.message || "Please try again.");
+  } finally {
+    button.disabled = false;
+  }
+}
 
 async function saveMemberProfile() {
   if (!currentUser) return;
