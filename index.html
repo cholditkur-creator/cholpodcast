@@ -1112,7 +1112,7 @@ async function loadFeed() {
   feed.innerHTML = '<p class="empty">Loading posts...</p>';
   try {
     const { data: posts, error } = await supabaseClient.from("community_posts")
-      .select("id,author_id,body,created_at").eq("moderation_status","visible").order("created_at",{ascending:false}).limit(50);
+      .select("id,author_id,body,media_path,created_at").eq("moderation_status","visible").order("created_at",{ascending:false}).limit(50);
     if (error) { feed.innerHTML = '<p class="empty">Unable to load posts: ' + escapeHTML(error.message) + '</p>'; return; }
     if (!posts || !posts.length) { feed.innerHTML = '<p class="empty">No community posts yet. Be the first to share something!</p>'; return; }
     const postIds = posts.map(p => p.id);
