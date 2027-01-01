@@ -327,6 +327,9 @@ footer { color: #666666; border-top: 1px solid #e5e0d5; }
         <h2>Share an update</h2>
         <p class="muted">Publish a thought, lesson or message with the community.</p>
         <textarea id="postBody" maxlength="5000" placeholder="What would you like to share?"></textarea>
+        <label class="field-label" for="communityMediaFile">Add an image or video (optional)</label>
+        <input id="communityMediaFile" type="file" accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm,video/quicktime" onchange="previewCommunityMedia()">
+        <div id="communityMediaPreview" class="muted" aria-live="polite"></div>
         <button id="publishBtn" onclick="createPost()">Publish Post</button>
         <p id="postMessage" class="message" aria-live="polite"></p>
       </div>
@@ -861,42 +864,54 @@ async function updateInterface(session) {
 }
 
 // CREATE COMMUNITY POST
+function previewCommunityMedia() {
+  const input = document.getElementById("communityMediaFile");
+  const preview = document.getElementById("communityMediaPreview");
+  const file = input?.files?.[0];
+  if (!file) { preview.innerHTML = ""; return; }
+  const isImage = file.type.startsWith("image/");
+  const url = URL.createObjectURL(file);
+  preview.innerHTML = isImage
+    ? '<img src="' + url + '" alt="Selected image preview" style="display:block;max-width:100%;max-height:260px;border-radius:12px;margin:10px 0">'
+    : '<video src="' + url + '" controls playsinline style="display:block;width:100%;max-height:300px;border-radius:12px;margin:10px 0"></video>';
+}
+
 async function createPost() {
-  if (!currentUser) {
-    return showPostMessage("Please sign in before publishing.");
-  }
-
+  if (!currentUser) return showPostMessage("Please sign in before publishing.");
   const body = document.getElementById("postBody").value.trim();
-
-  if (!body) {
-    return showPostMessage("Write something before publishing.");
-  }
-
-  if (body.length > 5000) {
-    return showPostMessage("Your post is too long.");
-  }
-
+  const input = document.getElementById("communityMediaFile");
+  const file = input?.files?.[0] || null;
+  if (!body && !file) return showPostMessage("Write a message or choose an image/video.");
+  if (body.length > 5000) return showPostMessage("Your post is too long.");
+  const allowed = ["image/jpeg","image/png","image/webp","image/gif","video/mp4","video/webm","video/quicktime"];
+  if (file && !allowed.includes(file.type)) return showPostMessage("Choose a JPG, PNG, WebP, GIF, MP4, WebM, or MOV file.");
+  if (file && file.size > 100 * 1024 * 1024) return showPostMessage("Media must be 100 MB or smaller.");
   const button = document.getElementById("publishBtn");
   button.disabled = true;
-  showPostMessage("Publishing your post...");
-
+  let uploadedPath = null;
+  showPostMessage(file ? "Uploading media and publishing your post..." : "Publishing your post...");
   try {
-    const { error } = await supabaseClient
-      .from("community_posts")
-      .insert({
-        author_id: currentUser.id,
-        body: body
-      });
-
-    if (error) {
-      showPostMessage(error.message);
-    } else {
-      document.getElementById("postBody").value = "";
-      showPostMessage("Your post has been published.");
-      await loadFeed();
+    if (file) {
+      const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g,"-").slice(-100) || "media";
+      uploadedPath = currentUser.id + "/" + Date.now() + "-" + safeName;
+      const { error: uploadError } = await supabaseClient.storage.from("community-media")
+        .upload(uploadedPath,file,{contentType:file.type,cacheControl:"3600",upsert:false});
+      if (uploadError) throw uploadError;
     }
+    const { error } = await supabaseClient.from("community_posts").insert({
+      author_id:currentUser.id,
+      body:body,
+      media_path:uploadedPath
+    });
+    if (error) throw error;
+    document.getElementById("postBody").value = "";
+    input.value = "";
+    document.getElementById("communityMediaPreview").innerHTML = "";
+    showPostMessage("Your post has been published.");
+    await loadFeed();
   } catch (error) {
-    showPostMessage("Unable to publish. Please try again.");
+    if (uploadedPath) await supabaseClient.storage.from("community-media").remove([uploadedPath]);
+    showPostMessage("Unable to publish: " + (error.message || "Please try again."));
   } finally {
     button.disabled = false;
   }
@@ -926,7 +941,7 @@ async function showCommunityComments(postId) {
   if (area.dataset.loaded === "true") { area.innerHTML = ""; area.dataset.loaded = "false"; return; }
   area.innerHTML = '<p class="muted">Loading comments...</p>';
   const { data, error } = await supabaseClient.from("community_comments")
-    .select("id,author_id,body,created_at").eq("moderation_status","visible").eq("post_id",postId)
+    .select("id,author_id,body,media_path,created_at").eq("moderation_status","visible").eq("post_id",postId)
     .order("created_at",{ascending:true}).limit(100);
   if (error) { area.innerHTML = '<p class="message">' + escapeHTML(error.message) + '</p>'; return; }
   const commenterIds = [...new Set((data || []).map(c => c.author_id))];
@@ -1125,7 +1140,16 @@ async function loadFeed() {
         <article class="post" id="community-post-${post.id}">
           <div>${avatar}<strong class="gold">${escapeHTML(author)}</strong></div>
           <div class="post-meta">${escapeHTML(date)}</div>
-          <p class="post-body">${escapeHTML(post.body)}</p>
+          ${post.body ? '<p class="post-body">' + escapeHTML(post.body) + '</p>' : ''}
+          ${post.media_path ? (() => {
+            const mediaUrl = /^https?:\\/\\//i.test(post.media_path)
+              ? post.media_path
+              : supabaseClient.storage.from("community-media").getPublicUrl(post.media_path).data.publicUrl;
+            const isVideo = /\\.(mp4|webm|mov|m4v)(?:[?#].*)?$/i.test(post.media_path);
+            return isVideo
+              ? '<video controls playsinline preload="metadata" style="width:100%;max-height:480px;border-radius:12px;margin:12px 0;background:#000" src="' + escapeHTML(mediaUrl) + '"></video>'
+              : '<img loading="lazy" alt="Community post image" style="display:block;width:100%;max-height:520px;object-fit:contain;border-radius:12px;margin:12px 0;background:#10131b" src="' + escapeHTML(mediaUrl) + '">';
+          })() : ''}
           <div class="episode-actions">
             <button class="secondary small-btn" onclick="toggleCommunityLike('${post.id}')">${likedSet.has(post.id) ? "Liked" : "Like"} · ${likeCounts[post.id] || 0}</button>
             <button class="secondary small-btn" onclick="showCommunityComments('${post.id}')">Comments</button>
