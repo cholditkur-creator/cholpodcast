@@ -141,6 +141,11 @@ header { position:sticky; }
 
 .gold { color: var(--gold); }
 .post { overflow-wrap: anywhere; }
+.chat-messages { max-height:min(55vh,520px); overflow-y:auto; padding:10px 0; margin-top:18px; border-top:1px solid var(--border); }
+.chat-bubble { max-width:85%; padding:12px 14px; margin:10px 0; border-radius:14px; overflow-wrap:anywhere; white-space:pre-wrap; line-height:1.55; }
+.chat-bubble.mine { margin-left:auto; background:#fff4d8; border:1px solid #e8d29a; color:#202124; }
+.chat-bubble.theirs { margin-right:auto; background:#f4f5f7; border:1px solid #e1e3e6; color:#202124; }
+.chat-meta { display:block; margin-top:6px; font-size:11px; color:#666; }
 .post-meta {
   color: var(--muted);
   font-size: 13px;
@@ -212,6 +217,7 @@ footer { color: #666666; border-top: 1px solid #e5e0d5; }
     <button class="active" data-section="creatorDashboard" onclick="showSection('creatorDashboard',this)">Podcast Community</button>
     <button data-section="episodesSection" onclick="showSection('episodesSection',this)">Start Listening</button>
     <button data-section="communitySection" onclick="showSection('communitySection',this)">Community Feed</button>
+    <button data-section="privateChatSection" onclick="showSection('privateChatSection',this)">Private Chat</button>
     <button data-section="notificationsSection" onclick="showSection('notificationsSection',this)">Notifications <span id="notificationCount" style="display:none;margin-left:8px;padding:2px 8px;border-radius:12px;background:var(--gold);color:#151515;font-size:12px">0</span></button>
     <button data-section="profileAccess" onclick="showSection('profileAccess',this)">Member Profile &amp; Creator Access</button>
     <button class="creator-only" data-section="creatorStudio" onclick="showSection('creatorStudio',this)">Creator Studio</button>
@@ -349,6 +355,25 @@ footer { color: #666666; border-top: 1px solid #e5e0d5; }
         <button class="secondary small-btn" type="button" onclick="loadFeed()">Refresh Feed</button>
       </div>
       <div id="feed"><p class="empty">Loading community posts...</p></div>
+    </section>
+
+    <section id="privateChatSection" class="app-section">
+      <div class="panel">
+        <h2 class="gold">Private Chat</h2>
+        <p class="muted">Send a private message to another CHOLPODCAST member. Only you and the recipient can read the conversation.</p>
+        <label class="field-label" for="chatMemberSelect">Choose a member</label>
+        <select id="chatMemberSelect" onchange="openChatWith(this.value)" style="width:100%;padding:13px;border:1px solid #d8d3c8;border-radius:8px;background:#fff;color:#202124;font:inherit">
+          <option value="">Select a member to start chatting</option>
+        </select>
+        <div id="privateChatMessages" class="chat-messages"><p class="empty">Choose a member to view your private conversation.</p></div>
+        <form id="privateChatForm" onsubmit="event.preventDefault();sendDirectMessage();" style="margin-top:14px">
+          <label class="field-label" for="privateChatInput">Your message</label>
+          <textarea id="privateChatInput" maxlength="5000" placeholder="Write a private message..." disabled></textarea>
+          <button id="sendPrivateMessageBtn" type="submit" disabled>Send Message</button>
+          <button class="secondary small-btn" type="button" onclick="loadDirectMessages()" style="margin-left:6px">Refresh Chat</button>
+          <p id="privateChatStatus" class="message" aria-live="polite"></p>
+        </form>
+      </div>
     </section>
 
     <section id="notificationsSection" class="app-section">
@@ -571,6 +596,7 @@ function showSection(sectionId, button) {
   if (sectionId === "episodesSection") loadEpisodes();
   if (sectionId === "communitySection") loadFeed();
   if (sectionId === "notificationsSection") loadNotifications();
+  if (sectionId === "privateChatSection") loadChatMembers();
   if (sectionId === "adminEpisodesSection") loadAdminEpisodes();
   if (sectionId === "moderationSection") { loadReports(); loadAppeals(); }
   if (sectionId === "policySection") loadMyAppeals();
@@ -1327,6 +1353,90 @@ async function loadNotifications() {
     const {error:readError}=await supabaseClient.from("notifications").update({read_at:new Date().toISOString()}).in("id",unread);
     if (!readError) await refreshNotificationCount();
   }
+}
+
+
+let activeChatMemberId = null;
+
+async function loadChatMembers() {
+  const select = document.getElementById("chatMemberSelect");
+  if (!currentUser || !select) return;
+  select.innerHTML = '<option value="">Loading members...</option>';
+  const { data, error } = await supabaseClient.from("profiles")
+    .select("id,display_name").neq("id", currentUser.id).not("display_name","is",null).order("display_name",{ascending:true}).limit(200);
+  if (error) {
+    select.innerHTML = '<option value="">Unable to load members</option>';
+    document.getElementById("privateChatStatus").textContent = "Could not load members: " + error.message;
+    return;
+  }
+  select.innerHTML = '<option value="">Select a member to start chatting</option>' +
+    (data || []).map(p => '<option value="' + escapeHTML(p.id) + '">' + escapeHTML(p.display_name || "CHOLPODCAST Member") + '</option>').join("");
+  if (activeChatMemberId && (data || []).some(p => p.id === activeChatMemberId)) {
+    select.value = activeChatMemberId;
+    await loadDirectMessages();
+  }
+}
+
+async function openChatWith(memberId) {
+  activeChatMemberId = memberId || null;
+  const input = document.getElementById("privateChatInput");
+  const send = document.getElementById("sendPrivateMessageBtn");
+  input.disabled = !activeChatMemberId;
+  send.disabled = !activeChatMemberId;
+  document.getElementById("privateChatStatus").textContent = "";
+  if (!activeChatMemberId) {
+    document.getElementById("privateChatMessages").innerHTML = '<p class="empty">Choose a member to view your private conversation.</p>';
+    return;
+  }
+  await loadDirectMessages();
+}
+
+async function loadDirectMessages() {
+  const area = document.getElementById("privateChatMessages");
+  if (!currentUser || !activeChatMemberId || !area) return;
+  area.innerHTML = '<p class="empty">Loading private messages...</p>';
+  const { data, error } = await supabaseClient.from("direct_messages").select("id,sender_id,recipient_id,body,created_at,read_at")
+    .or("and(sender_id.eq." + currentUser.id + ",recipient_id.eq." + activeChatMemberId + "),and(sender_id.eq." + activeChatMemberId + ",recipient_id.eq." + currentUser.id + ")")
+    .order("created_at",{ascending:true}).limit(200);
+  if (error) {
+    area.innerHTML = '<p class="empty">Unable to load this conversation: ' + escapeHTML(error.message) + '</p>';
+    return;
+  }
+  if (!data || !data.length) {
+    area.innerHTML = '<p class="empty">No messages yet. Start the conversation below.</p>';
+    return;
+  }
+  area.innerHTML = data.map(m => {
+    const mine = m.sender_id === currentUser.id;
+    return '<div class="chat-bubble ' + (mine ? 'mine' : 'theirs') + '">' + escapeHTML(m.body) +
+      '<span class="chat-meta">' + (mine ? 'You' : 'Member') + ' · ' + escapeHTML(new Date(m.created_at).toLocaleString()) + '</span></div>';
+  }).join("");
+  area.scrollTop = area.scrollHeight;
+  const unread = data.filter(m => m.recipient_id === currentUser.id && !m.read_at).map(m => m.id);
+  if (unread.length) await supabaseClient.from("direct_messages").update({read_at:new Date().toISOString()}).in("id",unread);
+}
+
+async function sendDirectMessage() {
+  if (!currentUser || !activeChatMemberId) return;
+  const input = document.getElementById("privateChatInput");
+  const status = document.getElementById("privateChatStatus");
+  const body = input.value.trim();
+  if (!body) { status.textContent = "Write a message first."; return; }
+  const button = document.getElementById("sendPrivateMessageBtn");
+  button.disabled = true;
+  status.textContent = "Sending...";
+  const { error } = await supabaseClient.from("direct_messages").insert({
+    sender_id:currentUser.id, recipient_id:activeChatMemberId, body
+  });
+  if (error) {
+    status.textContent = "Message could not be sent: " + error.message;
+    button.disabled = false;
+    return;
+  }
+  input.value = "";
+  status.textContent = "Message sent.";
+  button.disabled = false;
+  await loadDirectMessages();
 }
 
 // RESTORE EXISTING SESSION
