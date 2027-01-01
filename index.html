@@ -280,6 +280,12 @@ footer { color: #666666; border-top: 1px solid #e5e0d5; }
       </div>
       <div id="dashboardPodcastFeed"><p class="empty">Loading podcast feed...</p></div>
       <button class="secondary small-btn" type="button" onclick="showSection('episodesSection', document.querySelector('[data-section=&quot;episodesSection&quot;]'))">View All Episodes</button>
+      <div class="dashboard-top">
+        <h2 class="section-heading">Community Updates</h2>
+        <button class="secondary small-btn" type="button" onclick="loadDashboardCommunityFeed()">Refresh Updates</button>
+      </div>
+      <div id="dashboardCommunityFeed"><p class="empty">Loading community updates...</p></div>
+      <button class="secondary small-btn" type="button" onclick="showSection('communitySection', document.querySelector('[data-section=&quot;communitySection&quot;]'))">Open Community Feed</button>
     </section>
 
     <section id="profileAccess" class="app-section">
@@ -888,6 +894,7 @@ async function updateInterface(session) {
     loadFeed();
     loadEpisodes();
     loadDashboardPodcastFeed();
+    loadDashboardCommunityFeed();
     refreshNotificationCount();
   } else {
     document.getElementById("accountRole").textContent = "";
@@ -942,7 +949,7 @@ async function createPost() {
     input.value = "";
     document.getElementById("communityMediaPreview").innerHTML = "";
     showPostMessage("Your post has been published.");
-    await loadFeed();
+    await Promise.all([loadFeed(), loadDashboardCommunityFeed()]);
   } catch (error) {
     if (uploadedPath) await supabaseClient.storage.from("community-media").remove([uploadedPath]);
     showPostMessage("Unable to publish: " + (error.message || "Please try again."));
@@ -1140,8 +1147,12 @@ async function shareCommunityPost(postId) {
   } else alert(url);
 }
 // LOAD COMMUNITY FEED
-async function loadFeed() {
-  const feed = document.getElementById("feed");
+async function loadDashboardCommunityFeed() {
+  return loadFeed("dashboardCommunityFeed");
+}
+async function loadFeed(targetId = "feed") {
+  const feed = document.getElementById(targetId);
+  if (!feed) return;
   if (!currentUser) { feed.innerHTML = '<p class="empty">Please sign in to continue.</p>'; return; }
   feed.innerHTML = '<p class="empty">Loading posts...</p>';
   try {
