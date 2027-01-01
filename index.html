@@ -1142,10 +1142,10 @@ async function loadFeed() {
           <div class="post-meta">${escapeHTML(date)}</div>
           ${post.body ? '<p class="post-body">' + escapeHTML(post.body) + '</p>' : ''}
           ${post.media_path ? (() => {
-            const mediaUrl = /^https?:\\/\\//i.test(post.media_path)
+            const mediaUrl = /^https?:\/\//i.test(post.media_path)
               ? post.media_path
               : supabaseClient.storage.from("community-media").getPublicUrl(post.media_path).data.publicUrl;
-            const isVideo = /\\.(mp4|webm|mov|m4v)(?:[?#].*)?$/i.test(post.media_path);
+            const isVideo = /\.(mp4|webm|mov|m4v)(?:[?#].*)?$/i.test(post.media_path);
             return isVideo
               ? '<video controls playsinline preload="metadata" style="width:100%;max-height:480px;border-radius:12px;margin:12px 0;background:#000" src="' + escapeHTML(mediaUrl) + '"></video>'
               : '<img loading="lazy" alt="Community post image" style="display:block;width:100%;max-height:520px;object-fit:contain;border-radius:12px;margin:12px 0;background:#10131b" src="' + escapeHTML(mediaUrl) + '">';
