@@ -102,18 +102,17 @@ button:disabled { opacity: .55; cursor: not-allowed; }
 .hidden { display: none !important; }
 
 #dashboard { display: none; }
-.menu-bar { display:flex; align-items:center; justify-content:space-between; gap:12px; margin:18px 0 24px; }
-.menu-toggle { display:inline-flex; align-items:center; gap:9px; min-height:46px; }
+.menu-toggle { display:inline-flex; align-items:center; gap:9px; min-height:42px; white-space:nowrap; }
+.header-menu { display:none; padding:10px 13px; }
+header { position:sticky; }
+.main-menu { position:absolute; top:100%; right:15px; width:min(340px, calc(100vw - 30px)); max-height:calc(100vh - 100px); overflow-y:auto; margin:0; }
 .menu-toggle .menu-symbol { font-size:20px; line-height:1; }
 .main-menu { display:none; flex-direction:column; align-items:stretch; gap:7px; margin:0 0 24px; padding:14px; background:#050505; border:1px solid var(--gold); border-radius:14px; box-shadow:0 10px 28px rgba(0,0,0,.35); }
 .main-menu.open { display:flex; }
 .main-menu button { width:100%; text-align:left; background:#0b0b0b; color:var(--gold); border:1px solid #292318; border-radius:9px; }
 .main-menu button:hover, .main-menu button:focus-visible { border-color:var(--gold); background:#19150c; color:#ffd477; }
 .main-menu button.active { background:var(--gold); color:#080808; border-color:var(--gold); }
-@media(min-width:760px) {
-  .menu-bar { justify-content:flex-start; }
-  .main-menu { max-width:340px; }
-}
+@media(min-width:760px) { .main-menu { max-width:340px; } }
 .app-section { display:none; }
 .app-section.active { display:block; }
 .episode-card { background:var(--panel); border:1px solid var(--border); border-radius:14px; padding:20px; margin:14px 0; }
@@ -198,7 +197,21 @@ footer { color: #666666; border-top: 1px solid #e5e0d5; }
 <body>
 <header>
   <div class="logo">CHOLPODCAST</div>
-
+  <button id="menuToggle" class="menu-toggle header-menu" type="button" aria-expanded="false" aria-controls="mainMenu" onclick="toggleMainMenu()">
+    <span class="menu-symbol" aria-hidden="true">☰</span><span>Main Menu</span>
+  </button>
+  <nav id="mainMenu" class="main-menu" aria-label="CHOLPODCAST main menu">
+    <button class="active" data-section="creatorDashboard" onclick="showSection('creatorDashboard',this)">Your Podcast Community</button>
+    <button data-section="episodesSection" onclick="showSection('episodesSection',this)">Start Listening</button>
+    <button data-section="communitySection" onclick="showSection('communitySection',this)">Community Feed</button>
+    <button data-section="notificationsSection" onclick="showSection('notificationsSection',this)">Notifications <span id="notificationCount" style="display:none;margin-left:8px;padding:2px 8px;border-radius:12px;background:var(--gold);color:#151515;font-size:12px">0</span></button>
+    <button data-section="profileAccess" onclick="showSection('profileAccess',this)">Member Profile &amp; Creator Access</button>
+    <button class="creator-only" data-section="creatorStudio" onclick="showSection('creatorStudio',this)">Creator Studio</button>
+    <button class="admin-only" data-section="adminEpisodesSection" onclick="showSection('adminEpisodesSection',this)">Manage Episodes</button>
+    <button class="admin-only" data-section="moderationSection" onclick="showSection('moderationSection',this)">Moderation Reports</button>
+    <button data-section="policySection" onclick="showSection('policySection',this)">Policy &amp; Privacy</button>
+    <button type="button" onclick="signOut()">Logout</button>
+  </nav>
 </header>
 
 <main>
@@ -234,25 +247,6 @@ footer { color: #666666; border-top: 1px solid #e5e0d5; }
 
   <!-- PROTECTED DASHBOARD -->
   <section id="dashboard">
-    <div class="menu-bar">
-      <button id="menuToggle" class="menu-toggle" type="button" aria-expanded="false" aria-controls="mainMenu" onclick="toggleMainMenu()">
-        <span class="menu-symbol" aria-hidden="true">☰</span><span>Main Menu</span>
-      </button>
-      <span class="muted">Your community, your voice.</span>
-    </div>
-    <nav id="mainMenu" class="main-menu" aria-label="CHOLPODCAST main menu">
-      <button class="active" data-section="creatorDashboard" onclick="showSection('creatorDashboard',this)">Your Podcast Community</button>
-      <button data-section="episodesSection" onclick="showSection('episodesSection',this)">Start Listening</button>
-      <button data-section="communitySection" onclick="showSection('communitySection',this)">Community Feed</button>
-      <button data-section="notificationsSection" onclick="showSection('notificationsSection',this)">Notifications <span id="notificationCount" style="display:none;margin-left:8px;padding:2px 8px;border-radius:12px;background:var(--gold);color:#151515;font-size:12px">0</span></button>
-      <button data-section="profileAccess" onclick="showSection('profileAccess',this)">Member Profile &amp; Creator Access</button>
-      <button class="creator-only" data-section="creatorStudio" onclick="showSection('creatorStudio',this)">Creator Studio</button>
-      <button class="admin-only" data-section="adminEpisodesSection" onclick="showSection('adminEpisodesSection',this)">Manage Episodes</button>
-      <button class="admin-only" data-section="moderationSection" onclick="showSection('moderationSection',this)">Moderation Reports</button>
-      <button data-section="policySection" onclick="showSection('policySection',this)">Policy &amp; Privacy</button>
-      <button type="button" onclick="signOut()">Logout</button>
-    </nav>
-
     <section id="creatorDashboard" class="app-section active">
       <div class="dashboard-top">
         <div>
@@ -815,6 +809,7 @@ async function updateInterface(session) {
 
   authPanel.style.display = currentUser ? "none" : "block";
   dashboard.style.display = currentUser ? "block" : "none";
+  document.getElementById("menuToggle").style.display = currentUser ? "inline-flex" : "none";
 
   if (currentUser) {
     document.getElementById("userEmail").textContent =
