@@ -275,6 +275,12 @@ footer { color: #666666; border-top: 1px solid #e5e0d5; }
         <p id="accountRole" class="muted"></p>
       </div>
       <p class="muted">Your home for conversations, ideas, leadership and inspiration.</p>
+      <div class="dashboard-top">
+        <h2 class="section-heading">Podcast Feed</h2>
+        <button class="secondary small-btn" type="button" onclick="loadDashboardPodcastFeed()">Refresh Feed</button>
+      </div>
+      <div id="dashboardPodcastFeed"><p class="empty">Loading podcast feed...</p></div>
+      <button class="secondary small-btn" type="button" onclick="showSection('episodesSection', document.querySelector('[data-section=&quot;episodesSection&quot;]'))">View All Episodes</button>
     </section>
 
     <section id="profileAccess" class="app-section">
@@ -671,6 +677,34 @@ async function deleteEpisode(episodeId, mediaPath) {
   if (storageError) alert("Episode record deleted, but media cleanup needs attention: " + storageError.message);
 }
 
+async function loadDashboardPodcastFeed() {
+  const feed = document.getElementById("dashboardPodcastFeed");
+  if (!feed || !supabaseClient) return;
+  feed.innerHTML = '<p class="empty">Loading podcast feed...</p>';
+  const { data, error } = await supabaseClient.from("episodes")
+    .select("id,title,description,media_type,media_path,published_at,created_at")
+    .eq("published", true).order("published_at", { ascending: false }).limit(5);
+  if (error) {
+    feed.innerHTML = '<p class="empty">Unable to load podcast feed: ' + escapeHTML(error.message) + '</p>';
+    return;
+  }
+  if (!data || !data.length) {
+    feed.innerHTML = '<p class="empty">No published podcast episodes yet. Check back soon.</p>';
+    return;
+  }
+  const cards = await Promise.all(data.map(async episode => {
+    const { data: signed, error: signedError } = await supabaseClient.storage
+      .from("podcast-media").createSignedUrl(episode.media_path, 3600);
+    if (signedError) return '<article class="episode-card"><h3 class="gold">' + escapeHTML(episode.title) + '</h3><p class="muted">Media is temporarily unavailable.</p></article>';
+    const media = episode.media_type === "video"
+      ? '<video controls preload="metadata" src="' + escapeHTML(signed.signedUrl) + '"></video>'
+      : '<audio controls preload="metadata" src="' + escapeHTML(signed.signedUrl) + '"></audio>';
+    return '<article class="episode-card"><h3 class="gold">' + escapeHTML(episode.title) +
+      '</h3><p class="muted">' + escapeHTML(episode.description || "") + '</p>' + media + '</article>';
+  }));
+  feed.innerHTML = cards.join("");
+}
+
 async function loadEpisodes() {
   const list = document.getElementById("episodesList");
   if (!supabaseClient) return;
@@ -854,6 +888,7 @@ async function updateInterface(session) {
     showSection("creatorDashboard", document.querySelector('[data-section="creatorDashboard"]'));
     loadFeed();
     loadEpisodes();
+    loadDashboardPodcastFeed();
     refreshNotificationCount();
   } else {
     document.getElementById("accountRole").textContent = "";
