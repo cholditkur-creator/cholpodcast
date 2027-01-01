@@ -215,7 +215,7 @@ footer { color: #666666; border-top: 1px solid #e5e0d5; }
 </header>
 
 <main>
-  <section class="hero">
+  <section class="hero" id="welcomeHero">
     <h1>Welcome to <span>CHOLPODCAST</span></h1>
     <p>
       Your voice. Your vision. Your platform.<br>
@@ -250,8 +250,8 @@ footer { color: #666666; border-top: 1px solid #e5e0d5; }
     <section id="creatorDashboard" class="app-section active">
       <div class="dashboard-top">
         <div>
-          <h2>Welcome to your dashboard.</h2>
-          <p id="userEmail" class="gold"></p>
+          <h2 id="dashboardWelcome">Welcome to your dashboard.</h2>
+          <p id="userDisplayName" class="gold"></p>
           <p id="accountRole" class="muted"></p>
         </div>
         </div>
@@ -560,7 +560,10 @@ async function setRoleInterface() {
   document.querySelectorAll("#dashboard > .creator-only").forEach(el => {
     el.style.removeProperty("display");
   });
-  document.getElementById("accountRole").textContent = admin ? "Role: Administrator — full platform control" : creatorEligible ? "Role: Creator — manage your own episodes" : "Role: Member — community access";
+  const displayName = profile?.display_name?.trim() || currentUser.user_metadata?.display_name?.trim() || "";
+  document.getElementById("dashboardWelcome").textContent = displayName ? "Welcome, " + displayName + "." : "Welcome to your dashboard.";
+  document.getElementById("userDisplayName").textContent = displayName || "Add your name in Member Profile.";
+  document.getElementById("accountRole").textContent = admin ? "Administrator" : creatorEligible ? "Creator" : "Member";
   const nameInput = document.getElementById("profileDisplayName");
   if (nameInput && profile?.display_name) nameInput.value = profile.display_name;
   const message = document.getElementById("creatorEligibilityMessage");
@@ -810,10 +813,9 @@ async function updateInterface(session) {
   authPanel.style.display = currentUser ? "none" : "block";
   dashboard.style.display = currentUser ? "block" : "none";
   document.getElementById("menuToggle").style.display = currentUser ? "inline-flex" : "none";
+  document.getElementById("welcomeHero").style.display = currentUser ? "none" : "";
 
   if (currentUser) {
-    document.getElementById("userEmail").textContent =
-      "Signed in as " + currentUser.email;
     await setRoleInterface();
     showSection("creatorDashboard", document.querySelector('[data-section="creatorDashboard"]'));
     loadFeed();
