@@ -86,7 +86,9 @@ button {
   cursor: pointer;
 }
 button:disabled { opacity: .55; cursor: not-allowed; }
-.btn { width: 100%; margin-top: 10px; }
+.btn { width: 100%; margin-top: 10px; position:relative; z-index:2; touch-action:manipulation; -webkit-user-select:none; user-select:none; -webkit-touch-callout:none; }
+#auth button, #auth input { pointer-events:auto; }
+#signInForm { position:relative; z-index:2; }
 .secondary {
   background: transparent;
   color: var(--gold);
@@ -242,17 +244,19 @@ footer { color: #666666; border-top: 1px solid #e5e0d5; }
     <h2 id="formTitle">Welcome Back</h2>
     <p class="muted">Sign in to access your podcast community.</p>
 
-    <input id="displayName" type="text"
-      placeholder="Your display name (for new accounts)"
-      autocomplete="name">
+    <form id="signInForm" novalidate>
+      <input id="displayName" type="text"
+        placeholder="Your display name (for new accounts)"
+        autocomplete="name">
 
-    <input id="email" type="email"
-      placeholder="Email address" autocomplete="email">
+      <input id="email" type="email"
+        placeholder="Email address" autocomplete="username">
 
-    <input id="password" type="password"
-      placeholder="Password" autocomplete="current-password">
+      <input id="password" type="password"
+        placeholder="Password" autocomplete="current-password">
 
-    <button type="button" class="btn" id="signInBtn">Sign In</button>
+      <button type="submit" class="btn" id="signInBtn">Sign In</button>
+    </form>
     <button type="button" class="btn secondary" id="signUpBtn">Create Account</button>
     <button type="button" class="btn secondary" id="resetPasswordBtn">Forgot Password?</button>
 
@@ -1573,7 +1577,10 @@ async function initializeApp() {
 }
 
 // Bind authentication actions directly to the real buttons.
-document.getElementById("signInBtn").addEventListener("click", signIn);
+document.getElementById("signInForm").addEventListener("submit", event => {
+  event.preventDefault();
+  signIn();
+});
 document.getElementById("signUpBtn").addEventListener("click", signUp);
 document.getElementById("resetPasswordBtn").addEventListener("click", resetPassword);
 
