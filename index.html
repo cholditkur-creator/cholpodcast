@@ -1435,25 +1435,71 @@ async function refreshNotificationCount() {
   badge.style.display="inline-block";
 }
 async function loadNotifications() {
-  const list=document.getElementById("notificationsList");
+  const list = document.getElementById("notificationsList");
   if (!currentUser || !list) return;
-  list.innerHTML='<p class="empty">Loading notifications...</p>';
-  const {data,error}=await supabaseClient.from("notifications").select("id,message,notification_type,actor_id,target_id,created_at,read_at").order("created_at",{ascending:false}).limit(50);
-  if (error) { list.innerHTML='<p class="message">Unable to load notifications: '+escapeHTML(error.message)+'</p>'; return; }
-  if (!data || !data.length) { list.innerHTML='<p class="empty">No notifications yet. Likes, comments, follows and private messages will appear here.</p>'; await refreshNotificationCount(); return; }
-  const notificationIcons = {like:"♥",comment:"💬",follow:"＋",private_message:"✉"};
-  const notificationLabels = {like:"Like",comment:"Comment",follow:"New follower",private_message:"Private message"};
-  list.innerHTML=data.map(n=>{
-    const kind=n.notification_type;
-    const icon=notificationIcons[kind] || "•";
-    const label=notificationLabels[kind] || "Activity";
-    const status=n.read_at ? "Read" : "New";
-    const when=new Date(n.created_at).toLocaleString();
-    return '<button type="button" class="post notification-item" onclick="openNotification(\\''+escapeHTML(kind)+'\\',\\''+escapeHTML(n.actor_id)+'\\',\\''+escapeHTML(n.target_id||'')+'\\',\\''+escapeHTML(n.message||'').replace(/\\'/g,"&#39;")+'\\')" style="display:flex;align-items:flex-start;gap:14px;width:100%;text-align:left;margin:12px 0;padding:16px;border:1px solid '+(n.read_at?'var(--border)':'var(--gold)')+';background:var(--panel);color:var(--text);border-radius:14px"><span aria-hidden="true" style="display:grid;place-items:center;flex:0 0 42px;height:42px;border-radius:50%;background:var(--gold);color:#171717;font-size:22px;font-weight:800">'+icon+'</span><span style="display:block;min-width:0;flex:1"><strong style="display:block;color:var(--gold);font-size:.85rem;margin-bottom:5px">'+label+'</strong><span>'+escapeHTML(n.message)+'</span><span class="post-meta" style="display:block;margin-top:8px">'+escapeHTML(when)+' · '+status+'</span></span></button>';
-  }).join("");
-  const unread=data.filter(n=>!n.read_at).map(n=>n.id);
+  list.innerHTML = '<p class="empty">Loading notifications...</p>';
+
+  const { data, error } = await supabaseClient.from("notifications")
+    .select("id,message,notification_type,actor_id,target_id,created_at,read_at")
+    .order("created_at", { ascending: false })
+    .limit(50);
+
+  if (error) {
+    list.textContent = "Unable to load notifications: " + error.message;
+    return;
+  }
+
+  if (!data || !data.length) {
+    list.innerHTML = '<p class="empty">No notifications yet. Likes, comments, follows and private messages will appear here.</p>';
+    await refreshNotificationCount();
+    return;
+  }
+
+  const notificationIcons = { like: "♥", comment: "💬", follow: "＋", private_message: "✉" };
+  const notificationLabels = { like: "Like", comment: "Comment", follow: "New follower", private_message: "Private message" };
+  const fragment = document.createDocumentFragment();
+
+  data.forEach(n => {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "post notification-item";
+    button.style.cssText = "display:flex;align-items:flex-start;gap:14px;width:100%;text-align:left;margin:12px 0;padding:16px;border:1px solid " + (n.read_at ? "var(--border)" : "var(--gold)") + ";background:var(--panel);color:var(--text);border-radius:14px";
+    button.addEventListener("click", () => {
+      openNotification(n.notification_type, n.actor_id, n.target_id || "", n.message || "");
+    });
+
+    const icon = document.createElement("span");
+    icon.setAttribute("aria-hidden", "true");
+    icon.style.cssText = "display:grid;place-items:center;flex:0 0 42px;height:42px;border-radius:50%;background:var(--gold);color:#171717;font-size:22px;font-weight:800";
+    icon.textContent = notificationIcons[n.notification_type] || "•";
+
+    const content = document.createElement("span");
+    content.style.cssText = "display:block;min-width:0;flex:1";
+
+    const label = document.createElement("strong");
+    label.style.cssText = "display:block;color:var(--gold);font-size:.85rem;margin-bottom:5px";
+    label.textContent = notificationLabels[n.notification_type] || "Activity";
+
+    const message = document.createElement("span");
+    message.textContent = n.message || "";
+
+    const metadata = document.createElement("span");
+    metadata.className = "post-meta";
+    metadata.style.cssText = "display:block;margin-top:8px";
+    metadata.textContent = new Date(n.created_at).toLocaleString() + " · " + (n.read_at ? "Read" : "New");
+
+    content.append(label, message, metadata);
+    button.append(icon, content);
+    fragment.appendChild(button);
+  });
+
+  list.replaceChildren(fragment);
+
+  const unread = data.filter(n => !n.read_at).map(n => n.id);
   if (unread.length) {
-    const {error:readError}=await supabaseClient.from("notifications").update({read_at:new Date().toISOString()}).in("id",unread);
+    const { error: readError } = await supabaseClient.from("notifications")
+      .update({ read_at: new Date().toISOString() })
+      .in("id", unread);
     if (!readError) await refreshNotificationCount();
   }
 }
