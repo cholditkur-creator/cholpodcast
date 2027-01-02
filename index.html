@@ -1389,9 +1389,14 @@ async function openNotification(type, actorId, targetId) {
     showSection("privateChatSection",document.querySelector('[data-section="privateChatSection"]'));
     const select = document.getElementById("chatMemberSelect");
     if (select) {
-      if (![...select.options].some(option => option.value === actorId)) await loadChatMembers();
-      select.value = actorId;
-      await openChatWith(actorId);
+      await loadChatMembers();
+      const senderOption = [...select.options].find(option => option.value === actorId);
+      if (senderOption) {
+        select.value = actorId;
+        await openChatWith(actorId);
+      } else {
+        document.getElementById("privateChatStatus").textContent = "The sender's profile is not available in the member list.";
+      }
     }
     return;
   }
@@ -1436,23 +1441,32 @@ async function loadNotifications() {
 
 
 let activeChatMemberId = null;
+let chatMembersLoadPromise = null;
 
 async function loadChatMembers() {
-  const select = document.getElementById("chatMemberSelect");
-  if (!currentUser || !select) return;
-  select.innerHTML = '<option value="">Loading members...</option>';
-  const { data, error } = await supabaseClient.from("profiles")
-    .select("id,display_name").neq("id", currentUser.id).not("display_name","is",null).order("display_name",{ascending:true}).limit(200);
-  if (error) {
-    select.innerHTML = '<option value="">Unable to load members</option>';
-    document.getElementById("privateChatStatus").textContent = "Could not load members: " + error.message;
-    return;
-  }
-  select.innerHTML = '<option value="">Select a member to start chatting</option>' +
-    (data || []).map(p => '<option value="' + escapeHTML(p.id) + '">' + escapeHTML(p.display_name || "CHOLPODCAST Member") + '</option>').join("");
-  if (activeChatMemberId && (data || []).some(p => p.id === activeChatMemberId)) {
-    select.value = activeChatMemberId;
-    await loadDirectMessages();
+  if (chatMembersLoadPromise) return chatMembersLoadPromise;
+  chatMembersLoadPromise = (async () => {
+    const select = document.getElementById("chatMemberSelect");
+    if (!currentUser || !select) return;
+    select.innerHTML = '<option value="">Loading members...</option>';
+    const { data, error } = await supabaseClient.from("profiles")
+      .select("id,display_name").neq("id", currentUser.id).not("display_name","is",null).order("display_name",{ascending:true}).limit(200);
+    if (error) {
+      select.innerHTML = '<option value="">Unable to load members</option>';
+      document.getElementById("privateChatStatus").textContent = "Could not load members: " + error.message;
+      return;
+    }
+    select.innerHTML = '<option value="">Select a member to start chatting</option>' +
+      (data || []).map(p => '<option value="' + escapeHTML(p.id) + '">' + escapeHTML(p.display_name || "CHOLPODCAST Member") + '</option>').join("");
+    if (activeChatMemberId && (data || []).some(p => p.id === activeChatMemberId)) {
+      select.value = activeChatMemberId;
+      await loadDirectMessages();
+    }
+  })();
+  try {
+    await chatMembersLoadPromise;
+  } finally {
+    chatMembersLoadPromise = null;
   }
 }
 
