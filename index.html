@@ -244,19 +244,17 @@ footer { color: #666666; border-top: 1px solid #e5e0d5; }
     <h2 id="formTitle">Welcome Back</h2>
     <p class="muted">Sign in to access your podcast community.</p>
 
-    <form id="signInForm" novalidate>
-      <input id="displayName" type="text"
-        placeholder="Your display name (for new accounts)"
-        autocomplete="name">
+    <input id="displayName" type="text"
+      placeholder="Your display name (for new accounts)"
+      autocomplete="name">
 
-      <input id="email" type="email"
-        placeholder="Email address" autocomplete="username">
+    <input id="email" type="email"
+      placeholder="Email address" autocomplete="email">
 
-      <input id="password" type="password"
-        placeholder="Password" autocomplete="current-password">
+    <input id="password" type="password"
+      placeholder="Password" autocomplete="current-password">
 
-      <button type="submit" class="btn" id="signInBtn">Sign In</button>
-    </form>
+    <button type="button" class="btn" id="signInBtn">Sign In</button>
     <button type="button" class="btn secondary" id="signUpBtn">Create Account</button>
     <button type="button" class="btn secondary" id="resetPasswordBtn">Forgot Password?</button>
 
@@ -1577,10 +1575,7 @@ async function initializeApp() {
 }
 
 // Bind authentication actions directly to the real buttons.
-document.getElementById("signInForm").addEventListener("submit", event => {
-  event.preventDefault();
-  signIn();
-});
+document.getElementById("signInBtn").addEventListener("click", signIn);
 document.getElementById("signUpBtn").addEventListener("click", signUp);
 document.getElementById("resetPasswordBtn").addEventListener("click", resetPassword);
 
