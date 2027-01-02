@@ -606,9 +606,23 @@ function showSection(sectionId, button) {
 
 async function setRoleInterface() {
   const admin = isAdmin();
-  const { data: profile } = await supabaseClient.from("profiles")
+  let { data: profile } = await supabaseClient.from("profiles")
     .select("id,display_name,avatar_url,community_standards_accepted_at,suspended_until,creator_restricted_until,warning_count")
     .eq("id", currentUser.id).maybeSingle();
+
+  // Repair only the signed-in user's missing public display name, using their
+  // existing account metadata. Never overwrite a name already saved in profiles.
+  const accountDisplayName = currentUser.user_metadata?.display_name?.trim() || "";
+  if (!profile?.display_name?.trim() && accountDisplayName) {
+    const { data: savedProfile, error: profileSaveError } = await supabaseClient
+      .from("profiles")
+      .upsert({ id: currentUser.id, display_name: accountDisplayName, updated_at: new Date().toISOString() })
+      .select("id,display_name,avatar_url,community_standards_accepted_at,suspended_until,creator_restricted_until,warning_count")
+      .single();
+    if (!profileSaveError && savedProfile) profile = savedProfile;
+    else console.warn("Could not repair the signed-in member's missing profile display name:", profileSaveError?.message);
+  }
+
   currentProfile = profile || null;
   const verified = !!(currentUser.email_confirmed_at || currentUser.confirmed_at || currentUser.user_metadata?.email_verified);
   const suspended = !!(profile?.suspended_until && new Date(profile.suspended_until) > new Date());
