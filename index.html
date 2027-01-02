@@ -806,6 +806,8 @@ async function toggleEpisodeLike(episodeId) {
     const { error } = await supabaseClient.from("episode_likes")
       .insert({episode_id:episodeId,user_id:currentUser.id});
     if (error) return alert("Unable to like this episode: " + error.message);
+    const {data: episode} = await supabaseClient.from("episodes").select("created_by,title").eq("id",episodeId).maybeSingle();
+    if (episode?.created_by) await createActivityNotification(episode.created_by,"like",episodeId,(currentProfile?.display_name || "A member")+" liked your podcast episode: "+(episode.title || "your episode"));
   }
   await loadEpisodes();
 }
@@ -853,6 +855,8 @@ async function submitEpisodeComment(episodeId) {
     episode_id:episodeId, author_id:currentUser.id, body
   });
   if (error) return alert("Your comment could not be posted: " + error.message);
+  const {data: episode} = await supabaseClient.from("episodes").select("created_by,title").eq("id",episodeId).maybeSingle();
+  if (episode?.created_by) await createActivityNotification(episode.created_by,"comment",episodeId,(currentProfile?.display_name || "A member")+" commented on your podcast episode: "+(episode.title || "your episode"));
   await loadEpisodes();
   await showEpisodeComments(episodeId);
 }
@@ -1384,7 +1388,7 @@ function startRealtimeSubscriptions() {
   refreshNotificationCount();
 }
 
-async function openNotification(type, actorId, targetId) {
+async function openNotification(type, actorId, targetId, message) {
   if (type === "private_message" && actorId) {
     showSection("privateChatSection",document.querySelector('[data-section="privateChatSection"]'));
     const select = document.getElementById("chatMemberSelect");
@@ -1401,7 +1405,11 @@ async function openNotification(type, actorId, targetId) {
     return;
   }
   if (type === "like" || type === "comment") {
-    showSection("communitySection",document.querySelector('[data-section="communitySection"]'));
+    if ((message || "").toLowerCase().includes("podcast episode")) {
+      showSection("episodesSection",document.querySelector('[data-section="episodesSection"]'));
+    } else {
+      showSection("communitySection",document.querySelector('[data-section="communitySection"]'));
+    }
     return;
   }
   if (type === "follow" && actorId) {
@@ -1431,7 +1439,16 @@ async function loadNotifications() {
   const {data,error}=await supabaseClient.from("notifications").select("id,message,notification_type,actor_id,target_id,created_at,read_at").order("created_at",{ascending:false}).limit(50);
   if (error) { list.innerHTML='<p class="message">Unable to load notifications: '+escapeHTML(error.message)+'</p>'; return; }
   if (!data || !data.length) { list.innerHTML='<p class="empty">No notifications yet. Likes, comments, follows and private messages will appear here.</p>'; await refreshNotificationCount(); return; }
-  list.innerHTML=data.map(n=>'<button type="button" class="post notification-item" onclick="openNotification(\''+escapeHTML(n.notification_type)+'\',\''+escapeHTML(n.actor_id)+'\',\''+escapeHTML(n.target_id||'')+'\')" style="display:block;width:100%;text-align:left;margin:12px 0;border:1px solid '+(n.read_at?'var(--border)':'var(--gold)')+';background:var(--panel);color:var(--text)"><span>'+escapeHTML(n.message)+'</span><span class="post-meta" style="display:block;margin-top:8px">'+escapeHTML(new Date(n.created_at).toLocaleString())+' · '+(n.read_at?'Read':'New')+'</span></button>').join("");
+  const notificationIcons = {like:"♥",comment:"💬",follow:"＋",private_message:"✉"};
+  const notificationLabels = {like:"Like",comment:"Comment",follow:"New follower",private_message:"Private message"};
+  list.innerHTML=data.map(n=>{
+    const kind=n.notification_type;
+    const icon=notificationIcons[kind] || "•";
+    const label=notificationLabels[kind] || "Activity";
+    const status=n.read_at ? "Read" : "New";
+    const when=new Date(n.created_at).toLocaleString();
+    return '<button type="button" class="post notification-item" onclick="openNotification(\\''+escapeHTML(kind)+'\\',\\''+escapeHTML(n.actor_id)+'\\',\\''+escapeHTML(n.target_id||'')+'\\',\\''+escapeHTML(n.message||'').replace(/\\'/g,"&#39;")+'\\')" style="display:flex;align-items:flex-start;gap:14px;width:100%;text-align:left;margin:12px 0;padding:16px;border:1px solid '+(n.read_at?'var(--border)':'var(--gold)')+';background:var(--panel);color:var(--text);border-radius:14px"><span aria-hidden="true" style="display:grid;place-items:center;flex:0 0 42px;height:42px;border-radius:50%;background:var(--gold);color:#171717;font-size:22px;font-weight:800">'+icon+'</span><span style="display:block;min-width:0;flex:1"><strong style="display:block;color:var(--gold);font-size:.85rem;margin-bottom:5px">'+label+'</strong><span>'+escapeHTML(n.message)+'</span><span class="post-meta" style="display:block;margin-top:8px">'+escapeHTML(when)+' · '+status+'</span></span></button>';
+  }).join("");
   const unread=data.filter(n=>!n.read_at).map(n=>n.id);
   if (unread.length) {
     const {error:readError}=await supabaseClient.from("notifications").update({read_at:new Date().toISOString()}).in("id",unread);
