@@ -1391,18 +1391,48 @@ function startRealtimeSubscriptions() {
 }
 
 async function openNotification(type, actorId, targetId, message) {
-  if (type === "private_message" && actorId) {
+  if (type === "private_message") {
     showSection("privateChatSection",document.querySelector('[data-section="privateChatSection"]'));
     const select = document.getElementById("chatMemberSelect");
-    if (select) {
-      await loadChatMembers();
-      const senderOption = [...select.options].find(option => option.value === actorId);
-      if (senderOption) {
-        select.value = actorId;
-        await openChatWith(actorId);
-      } else {
-        document.getElementById("privateChatStatus").textContent = "The sender's profile is not available in the member list.";
+    const status = document.getElementById("privateChatStatus");
+    if (!select) return;
+
+    // Resolve the conversation from message ownership, not the notification label.
+    // Only sender_id and recipient_id are selected; private message bodies are never read.
+    let conversationMemberId = null;
+    if (targetId) {
+      const { data: messageReference, error: lookupError } = await supabaseClient
+        .from("direct_messages")
+        .select("sender_id,recipient_id")
+        .eq("id", targetId)
+        .maybeSingle();
+
+      if (lookupError) {
+        status.textContent = "Could not identify this conversation. Please try again.";
+        console.warn("Private-message notification lookup failed:", lookupError.message);
+        return;
       }
+      if (messageReference) {
+        if (messageReference.sender_id === currentUser.id) {
+          conversationMemberId = messageReference.recipient_id;
+        } else if (messageReference.recipient_id === currentUser.id) {
+          conversationMemberId = messageReference.sender_id;
+        }
+      }
+    }
+
+    if (!conversationMemberId) {
+      status.textContent = "This notification could not be matched to a conversation for your account.";
+      return;
+    }
+
+    await loadChatMembers();
+    const senderOption = [...select.options].find(option => option.value === conversationMemberId);
+    if (senderOption) {
+      select.value = conversationMemberId;
+      await openChatWith(conversationMemberId);
+    } else {
+      status.textContent = "The conversation member's profile is not available in the member list.";
     }
     return;
   }
@@ -1418,7 +1448,6 @@ async function openNotification(type, actorId, targetId, message) {
     showSection("profileAccess",document.querySelector('[data-section="profileAccess"]'));
   }
 }
-
 async function createActivityNotification(recipientId,type,targetId,message) {
   if (!currentUser || !recipientId || recipientId === currentUser.id) return;
   const {error} = await supabaseClient.from("notifications").insert({recipient_id:recipientId,actor_id:currentUser.id,notification_type:type,target_id:targetId,message});
