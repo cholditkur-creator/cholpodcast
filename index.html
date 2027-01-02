@@ -379,7 +379,7 @@ footer { color: #666666; border-top: 1px solid #e5e0d5; }
     <section id="notificationsSection" class="app-section">
       <div class="panel">
         <h2 class="gold">Your Notifications</h2>
-        <p class="muted">See updates when members like or comment on your posts, or follow you.</p>
+        <p class="muted">Live updates for likes, comments, follows and private chat messages.</p>
         <button class="secondary small-btn" type="button" onclick="loadNotifications()">Refresh Notifications</button>
         <div id="notificationsList"><p class="empty">Open this section to load notifications.</p></div>
       </div>
@@ -916,6 +916,7 @@ async function updateInterface(session) {
 
   if (currentUser) {
     await setRoleInterface();
+    startRealtimeSubscriptions();
     showSection("creatorDashboard", document.querySelector('[data-section="creatorDashboard"]'));
     loadFeed();
     loadEpisodes();
@@ -1325,6 +1326,84 @@ async function moderateReportedContent(reportId, action) {
   alert(action === "remove" ? "Content hidden from the community." : action === "warn" ? "Warning recorded. Send the member a notice through an approved communication channel." : "Member suspended for 90 days.");
 }
 
+let notificationRealtimeChannel = null;
+let messageRealtimeChannel = null;
+let notificationToastTimer = null;
+
+function showLiveNotification(message) {
+  let toast = document.getElementById("liveNotificationToast");
+  if (!toast) {
+    toast = document.createElement("div");
+    toast.id = "liveNotificationToast";
+    toast.setAttribute("role","status");
+    toast.setAttribute("aria-live","polite");
+    toast.style.cssText = "position:fixed;left:16px;right:16px;bottom:22px;z-index:9999;max-width:520px;margin:auto;padding:14px 18px;border:1px solid var(--gold);border-radius:12px;background:#1b202b;color:#fff;box-shadow:0 8px 28px rgba(0,0,0,.28);font-weight:600;display:none";
+    document.body.appendChild(toast);
+  }
+  toast.textContent = message;
+  toast.style.display = "block";
+  clearTimeout(notificationToastTimer);
+  notificationToastTimer = setTimeout(() => { toast.style.display = "none"; }, 6500);
+}
+
+function stopRealtimeSubscriptions() {
+  if (notificationRealtimeChannel && supabaseClient) supabaseClient.removeChannel(notificationRealtimeChannel);
+  if (messageRealtimeChannel && supabaseClient) supabaseClient.removeChannel(messageRealtimeChannel);
+  notificationRealtimeChannel = null;
+  messageRealtimeChannel = null;
+}
+
+function startRealtimeSubscriptions() {
+  if (!currentUser || !supabaseClient) return;
+  stopRealtimeSubscriptions();
+  const userId = currentUser.id;
+  notificationRealtimeChannel = supabaseClient
+    .channel("cholpodcast-notifications-" + userId)
+    .on("postgres_changes",{event:"INSERT",schema:"public",table:"notifications",filter:"recipient_id=eq." + userId}, async payload => {
+      await refreshNotificationCount();
+      const kind = payload.new.notification_type;
+      const message = payload.new.message || "You have a new CHOLPODCAST notification.";
+      showLiveNotification(message);
+      const section = document.getElementById("notificationsSection");
+      if (section && section.classList.contains("active")) await loadNotifications();
+      if (kind === "private_message" && activeChatMemberId && payload.new.actor_id === activeChatMemberId) {
+        await loadDirectMessages();
+      }
+    })
+    .subscribe();
+
+  messageRealtimeChannel = supabaseClient
+    .channel("cholpodcast-chat-" + userId)
+    .on("postgres_changes",{event:"INSERT",schema:"public",table:"direct_messages",filter:"recipient_id=eq." + userId}, async payload => {
+      if (activeChatMemberId && payload.new.sender_id === activeChatMemberId) {
+        await loadDirectMessages();
+      }
+    })
+    .subscribe();
+
+  refreshNotificationCount();
+}
+
+async function openNotification(type, actorId, targetId) {
+  if (type === "private_message" && actorId) {
+    showSection("privateChatSection",document.querySelector('[data-section="privateChatSection"]'));
+    const select = document.getElementById("chatMemberSelect");
+    if (select) {
+      if (![...select.options].some(option => option.value === actorId)) await loadChatMembers();
+      select.value = actorId;
+      await openChatWith(actorId);
+    }
+    return;
+  }
+  if (type === "like" || type === "comment") {
+    showSection("communitySection",document.querySelector('[data-section="communitySection"]'));
+    return;
+  }
+  if (type === "follow" && actorId) {
+    showSection("profileAccess",document.querySelector('[data-section="profileAccess"]'));
+  }
+}
+
 async function createActivityNotification(recipientId,type,targetId,message) {
   if (!currentUser || !recipientId || recipientId === currentUser.id) return;
   const {error} = await supabaseClient.from("notifications").insert({recipient_id:recipientId,actor_id:currentUser.id,notification_type:type,target_id:targetId,message});
@@ -1344,10 +1423,10 @@ async function loadNotifications() {
   const list=document.getElementById("notificationsList");
   if (!currentUser || !list) return;
   list.innerHTML='<p class="empty">Loading notifications...</p>';
-  const {data,error}=await supabaseClient.from("notifications").select("id,message,created_at,read_at").order("created_at",{ascending:false}).limit(50);
+  const {data,error}=await supabaseClient.from("notifications").select("id,message,notification_type,actor_id,target_id,created_at,read_at").order("created_at",{ascending:false}).limit(50);
   if (error) { list.innerHTML='<p class="message">Unable to load notifications: '+escapeHTML(error.message)+'</p>'; return; }
-  if (!data || !data.length) { list.innerHTML='<p class="empty">No notifications yet. New likes, comments and followers will appear here.</p>'; await refreshNotificationCount(); return; }
-  list.innerHTML=data.map(n=>'<article class="post" style="margin:12px 0;border-color:'+(n.read_at?'var(--border)':'var(--gold)')+'"><p>'+escapeHTML(n.message)+'</p><p class="post-meta">'+escapeHTML(new Date(n.created_at).toLocaleString())+' · '+(n.read_at?'Read':'New')+'</p></article>').join("");
+  if (!data || !data.length) { list.innerHTML='<p class="empty">No notifications yet. Likes, comments, follows and private messages will appear here.</p>'; await refreshNotificationCount(); return; }
+  list.innerHTML=data.map(n=>'<button type="button" class="post notification-item" onclick="openNotification(\''+escapeHTML(n.notification_type)+'\',\''+escapeHTML(n.actor_id)+'\',\''+escapeHTML(n.target_id||'')+'\')" style="display:block;width:100%;text-align:left;margin:12px 0;border:1px solid '+(n.read_at?'var(--border)':'var(--gold)')+';background:var(--panel);color:var(--text)"><span>'+escapeHTML(n.message)+'</span><span class="post-meta" style="display:block;margin-top:8px">'+escapeHTML(new Date(n.created_at).toLocaleString())+' · '+(n.read_at?'Read':'New')+'</span></button>').join("");
   const unread=data.filter(n=>!n.read_at).map(n=>n.id);
   if (unread.length) {
     const {error:readError}=await supabaseClient.from("notifications").update({read_at:new Date().toISOString()}).in("id",unread);
@@ -1425,18 +1504,29 @@ async function sendDirectMessage() {
   const button = document.getElementById("sendPrivateMessageBtn");
   button.disabled = true;
   status.textContent = "Sending...";
-  const { error } = await supabaseClient.from("direct_messages").insert({
-    sender_id:currentUser.id, recipient_id:activeChatMemberId, body
-  });
+  const recipientId = activeChatMemberId;
+  const { data: sentMessage, error } = await supabaseClient.from("direct_messages").insert({
+    sender_id:currentUser.id, recipient_id:recipientId, body
+  }).select("id").single();
   if (error) {
     status.textContent = "Message could not be sent: " + error.message;
     button.disabled = false;
     return;
   }
+  const senderName = currentProfile?.display_name || currentUser.user_metadata?.display_name || "A CHOLPODCAST member";
+  const { error: notificationError } = await supabaseClient.from("notifications").insert({
+    recipient_id:recipientId,
+    actor_id:currentUser.id,
+    notification_type:"private_message",
+    target_id:sentMessage.id,
+    message:"New private message from " + senderName + "."
+  });
+  if (notificationError) console.warn("Message sent, but notification could not be created:",notificationError.message);
   input.value = "";
-  status.textContent = "Message sent.";
+  status.textContent = notificationError ? "Message sent. Notification could not be created." : "Message sent.";
   button.disabled = false;
   await loadDirectMessages();
+  await refreshNotificationCount();
 }
 
 // RESTORE EXISTING SESSION
